@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta name="author" content="Jaime Jaramillo Arias" />
+  <meta name="copyright" content="ATA Aula - Version web educativa de ATA (Analizador Tonal Avanzado) | Copyright (c) 2026 Jaime Jaramillo Arias. Todos los derechos reservados. | Uso educativo autorizado. Prohibida la copia o redistribucion del codigo sin permiso." />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ATA Aula</title>
+  <link rel="icon" href="./assets/icons/ata-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="appMenuTitle"><span class="appMenuMark">ATA</span><span>Analizador Tonal Avanzado</span></div>
+    <nav class="appMenuBar" aria-label="Menú principal">
+      <details class="appMenu">
+        <summary>Archivo</summary>
+        <div class="appMenuPanel">
+          <button id="newBtn">Nuevo en blanco</button>
+          <button id="saveBtn">Guardar</button>
+          <button id="duplicateSongBtn">Guardar como copia</button>
+          <button id="openLibraryBtn">Biblioteca...</button>
+          <span class="appMenuSeparator"></span>
+          <button id="downloadJsonBtn">Descargar JSON</button>
+          <label class="fileBtn">Cargar JSON<input id="fileInput" type="file" accept=".json,application/json"></label>
+          <button id="importTextBtn">Importar texto</button>
+        </div>
+      </details>
+      <details class="appMenu">
+        <summary>Edición</summary>
+        <div class="appMenuPanel">
+          <button id="undoBtn">Undo</button>
+          <button id="redoBtn">Redo</button>
+          <span class="appMenuSeparator"></span>
+          <button id="globalRespaceBtn">Reespaciar todo</button>
+          <button id="clearFieldsBtn">Limpiar campos</button>
+        </div>
+      </details>
+      <details class="appMenu">
+        <summary>Compases</summary>
+        <div class="appMenuPanel">
+          <button id="addMeasureBtn">Agregar compases...</button>
+          <button id="removeLastMeasureBtn">Quitar último compás</button>
+          <button id="removeUnusedMeasuresBtn">Eliminar compases vacíos</button>
+        </div>
+      </details>
+      <details class="appMenu">
+        <summary>Análisis</summary>
+        <div class="appMenuPanel appMenuPanelWide">
+          <label class="menuSelectRow">Modo
+            <select id="assistanceModeSelect">
+              <option value="assisted">Asistido</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <label class="menuSelectRow">Análisis
+            <select id="analysisVisibilitySelect">
+              <option value="visible">Visible</option>
+              <option value="hidden">Oculto</option>
+            </select>
+          </label>
+          <label class="menuSelectRow">Cifrado
+            <select id="chordDetailModeSelect">
+              <option value="basic">Básico</option>
+              <option value="extended">Extendido</option>
+            </select>
+          </label>
+          <button id="autoAnalyzeBtn">Autoanalizar</button>
+          <button id="evaluateAnalysisBtn">Evaluar análisis</button>
+          <button id="randomReharmBtn">Rearmonización aleatoria...</button>
+        </div>
+      </details>
+      <details class="appMenu">
+        <summary>Teoría</summary>
+        <div class="appMenuPanel">
+          <button id="openAboutBtn">Acerca de ATA...</button>
+          <button id="openTheoryBtn">Tarjetas teóricas...</button>
+        </div>
+      </details>
+      <details class="appMenu">
+        <summary>Exportar</summary>
+        <div class="appMenuPanel">
+          <button id="exportPdfBtn">PDF</button>
+          <button id="exportPngBtn">PNG</button>
+          <button id="exportSvgBtn">SVG</button>
+        </div>
+      </details>
+      <details class="appMenu">
+        <summary>Administrador</summary>
+        <div class="appMenuPanel appMenuPanelWide">
+          <button id="adminSaveEngineExampleBtn">Grabar ejemplo para el motor</button>
+          <button id="adminReloadEngineExamplesBtn">Recargar ejemplos del motor</button>
+          <span class="appMenuSeparator"></span>
+          <button id="adminOpenAppearanceBtn">Apariencia completa</button>
+          <button id="adminSaveAppearanceBtn">Grabar apariencia predeterminada</button>
+        </div>
+      </details>
+    </nav>
+    <span id="status">Sin guardar</span>
+  </header>
+
+  <section id="rhythmPaletteBar" class="rhythmPaletteBar" aria-label="Paleta rítmica">
+    <div class="rhythmPaletteGroup">
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="1" title="Redonda" aria-label="Redonda">&#xE0A2;</button>
+      <button type="button" class="rhythmMusicBtn rhythmSvgNoteBtn" data-rhythm-insert="/2" title="Blanca" aria-label="Blanca">
+        <svg class="rhythmPaletteNoteIcon" viewBox="0 0 24 28" aria-hidden="true">
+          <ellipse cx="9" cy="21" rx="4.8" ry="3.2" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(-18 9 21)" />
+          <path d="M13 20 V5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button type="button" class="rhythmMusicBtn rhythmSvgNoteBtn" data-rhythm-insert="/4" title="Negra" aria-label="Negra">
+        <svg class="rhythmPaletteNoteIcon" viewBox="0 0 24 28" aria-hidden="true">
+          <ellipse cx="9" cy="21" rx="4.8" ry="3.2" fill="currentColor" transform="rotate(-18 9 21)" />
+          <path d="M13 20 V5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="/8" title="Corchea" aria-label="Corchea">&#xE1D7;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="/16" title="Semicorchea" aria-label="Semicorchea">&#xE1D9;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="/32" title="Fusa" aria-label="Fusa">&#xE1DB;</button>
+      <button type="button" class="rhythmSlashBtn" data-rhythm-action="slash-cycle" title="Slash rítmico" aria-label="Slash rítmico">/</button>
+    </div>
+    <div class="rhythmPaletteGroup">
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="x1" title="Silencio de redonda" aria-label="Silencio de redonda">&#xE4E3;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="x/2" title="Silencio de blanca" aria-label="Silencio de blanca">&#xE4E4;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="x/4" title="Silencio de negra" aria-label="Silencio de negra">&#xE4E5;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="x/8" title="Silencio de corchea" aria-label="Silencio de corchea">&#xE4E6;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="x/16" title="Silencio de semicorchea" aria-label="Silencio de semicorchea">&#xE4E7;</button>
+      <button type="button" class="rhythmMusicBtn" data-rhythm-insert="x/32" title="Silencio de fusa" aria-label="Silencio de fusa">&#xE4E8;</button>
+    </div>
+    <div class="rhythmPaletteGroup">
+      <button type="button" class="rhythmIconBtn" data-rhythm-insert="." title="Puntillo" aria-label="Puntillo">•</button>
+      <button type="button" class="rhythmIconBtn rhythmWideBtn" data-rhythm-insert="-" title="Ligadura" aria-label="Ligadura">⌣</button>
+      <button type="button" class="rhythmIconBtn" data-rhythm-action="delete" title="Borrar selección o compás" aria-label="Borrar selección o compás">⌫</button>
+      <button type="button" class="rhythmIconBtn" data-rhythm-action="space" title="Autoespaciado rítmico" aria-label="Autoespaciado rítmico">⇔</button>
+    </div>
+    <div class="rhythmPaletteGroup">
+      <button type="button" class="rhythmTupletBtn" data-rhythm-tuplet-count="3" data-rhythm-tuplet-unit="8" title="Tresillo de corcheas">3:8</button>
+      <button type="button" class="rhythmTupletBtn" data-rhythm-tuplet-count="3" data-rhythm-tuplet-unit="4" title="Tresillo de negras">3:4</button>
+      <button type="button" class="rhythmTupletBtn" data-rhythm-tuplet-count="6" data-rhythm-tuplet-unit="16" title="Seisillo">6:16</button>
+      <button type="button" class="rhythmTupletBtn" data-rhythm-tuplet-count="5" data-rhythm-tuplet-unit="16" title="Quintillo">5:16</button>
+      <button type="button" class="rhythmIconBtn" data-rhythm-action="cancel-tuplet" title="Cancelar grupo irregular" aria-label="Cancelar grupo irregular">×</button>
+    </div>
+    <div class="rhythmPaletteGroup rhythmAnalysisQuickGroup">
+      <button id="toggleAnalysisVisibilityBtn" type="button" class="rhythmQuickBtn">Ocultar análisis</button>
+      <button id="toggleAssistanceModeBtn" type="button" class="rhythmQuickBtn">Modo manual</button>
+    </div>
+    <span id="rhythmPaletteStatus" class="rhythmPaletteStatus"></span>
+  </section>
+
+  <aside id="settingsPanel" class="settingsPanel closed">
+    <div class="panelHeader">
+      <strong>Apariencia completa</strong>
+      <button id="closeSettingsBtn">×</button>
+    </div>
+    <div id="quickAppearance" class="quickAppearance"></div>
+    <div class="settingsSearchRow">
+      <input id="settingsSearchInput" type="search" placeholder="Buscar: fuente, color, conector, margen, tamaño..." />
+      <button id="resetAppearanceBtn" type="button">Restaurar apariencia</button>
+    </div>
+    <details class="advancedSettings" open>
+      <summary>Todos los controles</summary>
+      <div id="settingsForm"></div>
+    </details>
+    <div class="localFontsBox">
+      <div class="localFontsTitle">Fuentes locales</div>
+      <p>Importa archivos .otf, .ttf, .woff o .woff2. La fuente queda guardada dentro del JSON y también se incrusta al exportar SVG/PNG.</p>
+      <button id="scanSystemFontsBtn" class="localFontBtn" type="button">Cargar fuentes instaladas del sistema</button>
+      <label class="fileBtn localFontBtn">Importar fuente local
+        <input id="localFontInput" type="file" accept=".otf,.ttf,.woff,.woff2,font/otf,font/ttf,font/woff,font/woff2" multiple>
+      </label>
+      <div id="systemFontsStatus" class="systemFontsStatus"></div>
+      <div id="localFontsList" class="localFontsList"></div>
+    </div>
+  </aside>
+
+  <aside id="adminPanel" class="adminPanel closed">
+    <div class="panelHeader">
+      <strong>Administrador</strong>
+      <button id="adminCloseBtn">×</button>
+    </div>
+    <div class="adminPanelBody">
+      <p>Solo para administrador con experiencia. Estas acciones cambian ejemplos del motor o apariencia predeterminada.</p>
+      <label>Clave
+        <input id="adminKeyInput" type="password" autocomplete="off" placeholder="Clave de administrador" />
+      </label>
+      <label>Nombre del ejemplo
+        <input id="adminExampleNameInput" type="text" placeholder="Ejemplo para el motor" />
+      </label>
+      <div class="adminPanelActions">
+        <button id="adminPanelSaveEngineExampleBtn" type="button">Grabar ejemplo para el motor</button>
+        <button id="adminPanelReloadEngineExamplesBtn" type="button">Recargar ejemplos del motor</button>
+        <button id="adminPanelOpenAppearanceBtn" type="button">Abrir apariencia completa</button>
+        <button id="adminPanelSaveAppearanceBtn" type="button">Grabar apariencia predeterminada</button>
+      </div>
+      <div id="adminPanelStatus" class="adminPanelStatus">Listo.</div>
+    </div>
+  </aside>
+
+  <aside id="measureCountPanel" class="measureCountPanel closed">
+    <div class="panelHeader">
+      <strong>Compases</strong>
+      <button id="measureCountCloseBtn">×</button>
+    </div>
+    <div class="measureCountPanelBody">
+      <label>Compases a agregar al final
+        <input id="measureCountInput" type="number" min="1" max="128" step="1" value="1" />
+      </label>
+      <button id="measureCountApplyBtn" type="button">Agregar compases</button>
+      <div id="measureCountStatus" class="measureCountStatus">Listo.</div>
+    </div>
+  </aside>
+
+  <aside id="measurePanel" class="measurePanel hidden">
+    <div class="panelHeader">
+      <strong id="measurePanelTitle">Editar compás</strong>
+      <button id="closeMeasurePanelBtn">×</button>
+    </div>
+    <div class="measureGrid">
+      <label>Forma<input id="measureFormInput" type="text" placeholder="A, B, C"></label>
+      <label>Casilla<input id="measureEndingInput" type="text" placeholder="1., 2."></label>
+      <label>Salto<input id="measureJumpInput" type="text" placeholder="D.S., Coda, Fine"></label>
+      <label>Barra izq.<input id="measureLeftBarInput" type="text" placeholder="|, ||, |:"></label>
+      <label>Barra der.<input id="measureRightBarInput" type="text" placeholder="|, ||, |||, :||"></label>
+    </div>
+    <div class="slotsTable" id="slotsEditor"></div>
+    <div class="measureActions">
+      <button id="clearMeasureBtn">Vaciar compás</button>
+      <button id="compactMeasureBtn">Compactar acordes</button>
+    </div>
+  </aside>
+
+  <dialog id="libraryDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Biblioteca local</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="libraryDialogBody">
+      <section class="librarySection curatedLibrarySection">
+        <div class="curatedStandardsBox">
+          <div class="curatedStandardsHead">
+            <span class="curatedStar">★</span>
+            <strong>Curados y favoritos</strong>
+          </div>
+          <div id="curatedStandardsList" class="libraryList curatedStandardsList"></div>
+        </div>
+      </section>
+      <section class="librarySection">
+        <div class="librarySectionHead">
+          <h3>Standards y blues</h3>
+          <span id="standardsCount" class="libraryCount"></span>
+        </div>
+        <input id="standardSearchInput" class="librarySearchInput" type="search" placeholder="Buscar standard..." />
+        <div id="standardsList" class="libraryList"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="blankSongDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Nuevo en blanco</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="textImportBody">
+      <p id="blankSongWarning" class="textImportWarning"></p>
+      <label class="textImportField">Cantidad de compases
+        <input id="blankMeasureCountInput" type="number" min="1" max="256" step="1" value="12">
+      </label>
+      <div class="textImportActions">
+        <button id="blankSongApplyBtn" type="button">Crear archivo</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="clearFieldsDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Limpiar campos</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="textImportBody">
+      <p class="textImportWarning">La opción principal oculta el análisis para que el estudiante lo complete, sin borrar tus correcciones ni recalcularlas.</p>
+      <label class="textImportField">Campos
+        <select id="clearFieldsSelect">
+          <option value="analisis">Ocultar análisis sin borrar cifrado</option>
+          <option value="grados">Solo grados</option>
+          <option value="modos">Solo modos</option>
+          <option value="escalas">Solo escalas de origen</option>
+          <option value="tonalidades">Solo tonalidades</option>
+          <option value="conectores">Solo conectores</option>
+          <option value="acordes">Acordes y análisis</option>
+        </select>
+      </label>
+      <div class="textImportActions">
+        <button id="clearFieldsApplyBtn" type="button">Limpiar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="copySaveDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Guardar como copia</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="textImportBody">
+      <p class="textImportWarning">Elige un nombre y dónde quieres que aparezca esta copia dentro de la app.</p>
+      <label class="textImportField">Nombre
+        <input id="copySaveNameInput" type="text" placeholder="Nombre de la copia">
+      </label>
+      <label class="textImportField">Destino
+        <select id="copySaveDestinationSelect">
+          <option value="library">Guardados — carpeta library</option>
+          <option value="curated">Standards curados ATA — carpeta library/ATA-Standards</option>
+        </select>
+      </label>
+      <div id="copySaveDestinationHint" class="textImportWarning"></div>
+      <div class="textImportActions">
+        <button id="copySaveApplyBtn" type="button">Guardar copia</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="textImportDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Importar texto plano</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="textImportBody">
+      <p id="textImportWarning" class="textImportWarning"></p>
+      <label class="textImportField">Título
+        <input id="textImportTitleInput" type="text" placeholder="ANÁLISIS IMPORTADO">
+      </label>
+      <label class="textImportField">Cifrado (usa | para compases)
+        <textarea id="textImportInput" rows="7" placeholder="Dm7 G7 | C∆ Am7 | Dm7 G7 | C∆"></textarea>
+      </label>
+      <div class="textImportActions">
+        <button id="textImportApplyBtn" type="button">Cargar en la partitura</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="randomReharmDialog" class="randomReharmDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Rearmonización aleatoria</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="randomReharmBody">
+      <div class="randomReharmIntro">
+        Ajusta el peso de cada técnica. La app elige entre opciones musicalmente posibles para cada slot.
+      </div>
+      <div class="randomReharmControls">
+        <label>Densidad
+          <input id="randomReharmDensityInput" type="range" min="5" max="100" step="5" value="35">
+          <span id="randomReharmDensityValue">35%</span>
+        </label>
+      </div>
+      <div id="randomReharmWeights" class="randomReharmWeights"></div>
+      <div class="randomReharmActions">
+        <button id="randomReharmVariationBtn" type="button">Generar variación</button>
+        <button id="randomReharmApplyBtn" type="button" disabled>Aplicar</button>
+      </div>
+      <div id="randomReharmPreview" class="randomReharmPreview"></div>
+    </div>
+  </dialog>
+
+  <dialog id="theoryDialog" class="theoryDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Tarjetas teóricas ATA</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="theoryDialogBody">
+      <aside class="theoryNav">
+        <input id="theorySearchInput" class="librarySearchInput" type="search" placeholder="Buscar tarjeta..." />
+        <div id="theoryCardList" class="theoryCardList"></div>
+      </aside>
+      <article class="theoryCardPreview">
+        <div class="theoryCardToolbar">
+          <span id="theoryCardMeta"></span>
+          <div class="theoryCardToolbarActions">
+            <button id="prevTheoryCardBtn" type="button">Anterior</button>
+            <button id="nextTheoryCardBtn" type="button">Siguiente</button>
+            <button id="printTheoryCardBtn" type="button">Imprimir tarjeta</button>
+          </div>
+        </div>
+        <div id="theoryCardContent" class="theoryCardContent"></div>
+      </article>
+    </div>
+  </dialog>
+
+  <dialog id="aboutDialog" class="aboutDialog">
+    <form method="dialog" class="dialogHead">
+      <strong>Acerca de ATA</strong>
+      <button>Cerrar</button>
+    </form>
+    <div class="aboutBody">
+      <section id="aboutPrintContent" class="aboutSheet">
+        <p class="aboutKicker">Analizador Tonal Avanzado</p>
+        <h2>ATA</h2>
+        <p class="aboutLead">Herramienta pedagógica para análisis armónico, teoría tonal aplicada, jazz, rearmonización y edición directa sobre partitura en SVG.</p>
+
+        <div class="aboutGrid">
+          <div>
+            <h3>Creado por</h3>
+            <p><strong>Jaime Jaramillo Arias</strong> (Manizales, 1978), Licenciado en Música de la Universidad Tecnológica de Pereira y profesor de la Universidad de Caldas en Manizales, Colombia.</p>
+            <p>Su trabajo se centra en el desarrollo de la teoría de la práctica musical, con énfasis en tradición clásica europea, jazz, composición, arreglos, orquestación e improvisación.</p>
+          </div>
+          <div>
+            <h3>Trayectoria</h3>
+            <p>Compositor, arreglista, instrumentista y productor con cerca de 40 años de experiencia. Sus obras y arreglos han sido interpretados en América y Europa.</p>
+            <p>Ha trabajado en proyectos de música clásica, latinoamericana, comercial y jazz, incluyendo colaboraciones con orquestas, agrupaciones y artistas de amplia circulación internacional.</p>
+          </div>
+        </div>
+
+        <h3>Docencia y publicaciones</h3>
+        <p>Ha orientado cátedras de composición, orquestación, arreglos, formas musicales, armonía, contrapunto y fuga, música de cámara, improvisación, teoría del jazz y guitarra eléctrica con énfasis en jazz.</p>
+        <p>Autor de libros sobre teoría del jazz, orquestación, bebop, armonía tonal funcional, improvisación, textura armónica del jazz, técnica de guitarra jazz y montuno para pianistas contemporáneos.</p>
+
+        <h3>Reconocimientos destacados</h3>
+        <p>Ha participado como arreglista en producciones de la Orquesta Filarmónica de Bogotá, incluyendo proyectos galardonados y nominados al Grammy Latino. En 2025 fue nominado al Grammy Latino como parte de producciones de Mike Bahía y Alejandro Sanz, y ganador con Alejandro Sanz a grabación del año.</p>
+
+        <div class="aboutFooter">ATA (Analizador Tonal Avanzado) · Jaime Jaramillo Arias · Manizales, Colombia</div>
+      </section>
+      <div class="aboutActions">
+        <button id="printAboutBtn" type="button">Imprimir créditos</button>
+      </div>
+    </div>
+  </dialog>
+
+  <main class="workspace">
+    <div id="pages"></div>
+  </main>
+
+  <div id="canvasTooltip" class="canvasTooltip hidden"></div>
+  <input id="inlineEditor" class="inlineEditor hidden" type="text" />
+  <div id="degreeSuggestionMenu" class="degreeSuggestionMenu hidden"></div>
+  <div id="reharmonizationMenu" class="reharmonizationMenu hidden"></div>
+  <textarea id="inlineTextarea" class="inlineTextarea hidden"></textarea>
+
+  <script src="./student-mode.js"></script>
+  <script src="./tonal-analysis.js"></script>
+  <script src="./reharmonization.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

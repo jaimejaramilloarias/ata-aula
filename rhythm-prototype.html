@@ -1,0 +1,1596 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototipo linea ritmica ATA</title>
+  <style>
+    @font-face {
+      font-family: "MTF Improviso";
+      src: url("./assets/fonts/MTF-Improviso.otf") format("opentype");
+      font-display: swap;
+    }
+
+    :root {
+      --ata-orange: #ff7f18;
+      --ink: #141414;
+      --muted: #666;
+      --paper: #fffdf8;
+      --rule: #cfc7bb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      color: var(--ink);
+      background: #ececec;
+      font-family: Avenir, "Avenir Next", system-ui, sans-serif;
+    }
+
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+      background: var(--paper);
+      border: 1px solid #d8d0c2;
+      border-radius: 8px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .12);
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-bottom: 1px solid #e1d8ca;
+      background: #fffaf1;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      color: #fff;
+      background: var(--ata-orange);
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: .02em;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e1d8ca;
+      background: #fffaf1;
+    }
+
+    input {
+      border: 1px solid #cfc7bb;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      width: 58px;
+      height: 34px;
+      padding: 9px 10px;
+      text-align: center;
+      font-weight: 800;
+    }
+
+    textarea[hidden] {
+      display: none;
+    }
+
+    .palette {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .palette-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding-right: 8px;
+      margin-right: 3px;
+      border-right: 1px solid #e0d4c6;
+    }
+
+    .palette button {
+      display: inline-grid;
+      place-items: center;
+      min-width: 34px;
+      height: 34px;
+      padding: 0 8px;
+      border: 1px solid #d6c8b9;
+      border-radius: 6px;
+      color: #201b16;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .palette button:hover,
+    .palette button:focus-visible {
+      border-color: var(--ata-orange);
+      outline: 2px solid rgba(255, 127, 24, .2);
+    }
+
+    .palette .accent {
+      border-color: #ffb371;
+      color: #8a3d00;
+      background: #fff2e3;
+    }
+
+    .palette .active-tuplet {
+      border-color: var(--ata-orange);
+      color: #fff;
+      background: var(--ata-orange);
+    }
+
+    .palette .music-button {
+      font-family: "MTF Improviso", "Bravura", serif;
+      font-size: 27px;
+      font-weight: 400;
+    }
+    
+    .icon-svg {
+      width: 25px;
+      height: 25px;
+      overflow: visible;
+    }
+
+    .wide-icon {
+      min-width: 48px;
+    }
+
+    .tuple-status {
+      min-width: 150px;
+      padding: 7px 10px;
+      border: 1px solid #ffd0a3;
+      border-radius: 6px;
+      color: #8a3d00;
+      background: #fff5ea;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .tuple-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 6px;
+      color: #201b16;
+      vertical-align: middle;
+    }
+
+    .tuple-preview .music {
+      font-size: 22px;
+    }
+
+    .tuple-preview .tie-mark {
+      font: 800 12px/1 Avenir, "Avenir Next", system-ui, sans-serif;
+      color: #8a3d00;
+    }
+
+    .tuple-status:empty {
+      display: none;
+    }
+
+    .stage {
+      padding: 28px 18px 22px;
+      overflow: auto;
+      background: #fff;
+    }
+
+    svg {
+      display: block;
+      min-width: 100%;
+      height: auto;
+    }
+
+    .music {
+      font-family: "MTF Improviso", "Bravura", serif;
+      font-size: 34px;
+      dominant-baseline: central;
+    }
+
+    .barline {
+      stroke: #171717;
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .measure-zone {
+      fill: transparent;
+      cursor: pointer;
+    }
+
+    .measure-selected {
+      fill: rgba(255, 127, 24, .08);
+      stroke: var(--ata-orange);
+      stroke-dasharray: 4 4;
+      stroke-width: 1.2;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .item-selected {
+      fill: rgba(255, 127, 24, .14);
+      stroke: var(--ata-orange);
+      stroke-width: 1.1;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .item-zone {
+      fill: transparent;
+      cursor: pointer;
+    }
+
+    .stem,
+    .beam {
+      stroke: #171717;
+      stroke-linecap: butt;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .stem {
+      stroke-width: 2.2;
+    }
+
+    .beam {
+      stroke-width: 5;
+    }
+
+    .tie,
+    .tuplet-bracket {
+      fill: none;
+      stroke: #171717;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .tuplet-selected {
+      stroke: var(--ata-orange);
+      stroke-width: 2.3;
+    }
+
+    .tuplet-zone {
+      fill: transparent;
+      cursor: pointer;
+    }
+
+    .dot {
+      fill: #171717;
+    }
+
+    .tuplet-number {
+      font-size: 12px;
+      font-weight: 800;
+      text-anchor: middle;
+    }
+
+    .measure-label {
+      fill: #8a8277;
+      font-size: 12px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .warning {
+      min-height: 22px;
+      padding: 0 18px 18px;
+      color: #a33600;
+      font-size: 13px;
+      font-weight: 700;
+      background: #fff;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      header,
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><span class="badge">ATA</span> Prototipo de linea ritmica</h1>
+      <span>Sin linea horizontal, plicas hacia arriba</span>
+    </header>
+
+    <section class="controls" aria-label="Paleta ritmica">
+      <input id="meterInput" value="4/4" autocomplete="off" aria-label="Signatura de medida" title="Signatura de medida">
+      <textarea id="rhythmInput" spellcheck="false" hidden>/8 x/8 /4. /8 | x/8 /8 /8-/8 x/4 | 3/8(/8 /8 /8) /4 /2 | 3/8(/4 /8) x/8 3/4(/4 /4 /4)</textarea>
+      <div class="palette" aria-label="Paleta ritmica">
+        <div class="palette-group">
+          <button type="button" class="music-button" data-insert="1" title="Redonda" aria-label="Redonda">&#xE0A2;</button>
+          <button type="button" class="music-button" data-insert="/2" title="Blanca" aria-label="Blanca">&#xE0A3;</button>
+          <button type="button" class="music-button" data-insert="/4" title="Negra" aria-label="Negra">&#xE0A4;</button>
+          <button type="button" class="music-button" data-insert="/8" title="Corchea" aria-label="Corchea">&#xE1D7;</button>
+          <button type="button" class="music-button" data-insert="/16" title="Semicorchea" aria-label="Semicorchea">&#xE1D9;</button>
+          <button type="button" class="music-button" data-insert="/32" title="Fusa" aria-label="Fusa">&#xE1DB;</button>
+        </div>
+        <div class="palette-group">
+          <button type="button" class="music-button" data-insert="x1" title="Silencio de redonda" aria-label="Silencio de redonda">&#xE4E3;</button>
+          <button type="button" class="music-button" data-insert="x/2" title="Silencio de blanca" aria-label="Silencio de blanca">&#xE4E4;</button>
+          <button type="button" class="music-button" data-insert="x/4" title="Silencio de negra" aria-label="Silencio de negra">&#xE4E5;</button>
+          <button type="button" class="music-button" data-insert="x/8" title="Silencio de corchea" aria-label="Silencio de corchea">&#xE4E6;</button>
+          <button type="button" class="music-button" data-insert="x/16" title="Silencio de semicorchea" aria-label="Silencio de semicorchea">&#xE4E7;</button>
+          <button type="button" class="music-button" data-insert="x/32" title="Silencio de fusa" aria-label="Silencio de fusa">&#xE4E8;</button>
+        </div>
+        <div class="palette-group">
+          <button type="button" class="accent" data-insert="." title="Puntillo" aria-label="Puntillo">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="accent wide-icon" data-insert="-" title="Ligadura" aria-label="Ligadura">
+            <svg class="icon-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 15 Q16 23 28 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="accent" data-insert="|" title="Barra de compas" aria-label="Barra de compas">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 V21" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="accent" data-action="clear" title="Limpiar ritmo" aria-label="Limpiar ritmo">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 L17 17 M17 7 L7 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="accent" data-action="delete-selection" title="Borrar seleccion" aria-label="Borrar seleccion">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9 H17 M10 9 V18 M14 9 V18 M8 9 L9 20 H15 L16 9 M10 6 H14 L15 9 H9 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="accent" data-action="auto-space" title="Autoespaciado" aria-label="Autoespaciado">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7 H20 M4 12 H20 M4 17 H20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 5 L5 7 L8 9 M16 10 L19 12 L16 14 M8 15 L5 17 L8 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="palette-group">
+          <button type="button" class="wide-icon" data-tuplet-count="3" data-tuplet-unit="8" title="Abrir tresillo de corcheas" aria-label="Abrir tresillo de corcheas">
+            <svg class="icon-svg" viewBox="0 0 34 24" aria-hidden="true"><path d="M5 7 H29" stroke="currentColor" stroke-width="1.5"/><path d="M5 7 V12 M29 7 V12" stroke="currentColor" stroke-width="1.5"/><text x="17" y="5" text-anchor="middle" font-size="7" font-weight="800">3</text><circle cx="9" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/><circle cx="25" cy="17" r="2.2"/></svg>
+          </button>
+          <button type="button" class="wide-icon" data-tuplet-count="3" data-tuplet-unit="4" title="Abrir tresillo de negras" aria-label="Abrir tresillo de negras">
+            <svg class="icon-svg" viewBox="0 0 34 24" aria-hidden="true"><path d="M5 7 H29" stroke="currentColor" stroke-width="1.5"/><path d="M5 7 V12 M29 7 V12" stroke="currentColor" stroke-width="1.5"/><text x="17" y="5" text-anchor="middle" font-size="7" font-weight="800">3</text><circle cx="9" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/><circle cx="25" cy="17" r="2.2"/><path d="M11 16 V10 M19 16 V10 M27 16 V10" stroke="currentColor" stroke-width="1.2"/></svg>
+          </button>
+          <button type="button" class="wide-icon" data-tuplet-count="6" data-tuplet-unit="16" title="Abrir seisillo de semicorcheas" aria-label="Abrir seisillo de semicorcheas">
+            <svg class="icon-svg" viewBox="0 0 34 24" aria-hidden="true"><path d="M5 7 H29" stroke="currentColor" stroke-width="1.5"/><path d="M5 7 V12 M29 7 V12" stroke="currentColor" stroke-width="1.5"/><text x="17" y="5" text-anchor="middle" font-size="7" font-weight="800">6</text><circle cx="6" cy="17" r="1.6"/><circle cx="11" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/><circle cx="21" cy="17" r="1.6"/><circle cx="26" cy="17" r="1.6"/><circle cx="31" cy="17" r="1.6"/></svg>
+          </button>
+          <button type="button" class="wide-icon" data-tuplet-count="5" data-tuplet-unit="16" title="Abrir quintillo" aria-label="Abrir quintillo">
+            <svg class="icon-svg" viewBox="0 0 34 24" aria-hidden="true"><path d="M5 7 H29" stroke="currentColor" stroke-width="1.5"/><path d="M5 7 V12 M29 7 V12" stroke="currentColor" stroke-width="1.5"/><text x="17" y="5" text-anchor="middle" font-size="7" font-weight="800">5</text><circle cx="7" cy="17" r="1.7"/><circle cx="12" cy="17" r="1.7"/><circle cx="17" cy="17" r="1.7"/><circle cx="22" cy="17" r="1.7"/><circle cx="27" cy="17" r="1.7"/></svg>
+          </button>
+          <button type="button" class="accent" data-action="cancel-tuplet" title="Cancelar grupo irregular" aria-label="Cancelar grupo irregular">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8 L16 16 M16 8 L8 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <span id="tupleStatus" class="tuple-status" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="stage">
+      <svg id="rhythmSvg" role="img" aria-label="Linea ritmica"></svg>
+    </section>
+    <div id="warning" class="warning"></div>
+  </main>
+
+  <script>
+    const NOTEHEAD_WHOLE = "\uE0A2";
+    const NOTEHEAD_HALF = "\uE0A3";
+    const NOTEHEAD_BLACK = "\uE0A4";
+    const RESTS = {
+      1: "\uE4E3",
+      2: "\uE4E4",
+      4: "\uE4E5",
+      8: "\uE4E6",
+      16: "\uE4E7",
+      32: "\uE4E8",
+    };
+
+    const svg = document.getElementById("rhythmSvg");
+    const meterInput = document.getElementById("meterInput");
+    const rhythmInput = document.getElementById("rhythmInput");
+    const warning = document.getElementById("warning");
+    const tupleStatus = document.getElementById("tupleStatus");
+    const stage = document.querySelector(".stage");
+    let selectedMeasureIndex = 0;
+    let selectedSources = [];
+    let selectedTuplets = [];
+    let openTuplet = null;
+
+    function makeEl(name, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+      return el;
+    }
+
+    function parseMeter(raw) {
+      const match = String(raw).trim().match(/^(\d+)\s*\/\s*(1|2|4|8|16)$/);
+      if (!match) return { beats: 4, unit: 4, capacity: 1, warning: "Signatura no valida. Se esta usando 4/4." };
+      const beats = Number(match[1]);
+      const unit = Number(match[2]);
+      return { beats, unit, capacity: beats / unit, warning: "" };
+    }
+
+    function tokenize(input) {
+      const tokens = [];
+      let current = "";
+      let depth = 0;
+      for (const ch of input) {
+        if (ch === "(") depth += 1;
+        if (ch === ")") depth = Math.max(0, depth - 1);
+        if (depth === 0 && ch === "|") {
+          if (current.trim()) tokens.push(current.trim());
+          tokens.push("|");
+          current = "";
+        } else if (depth === 0 && (/\s/.test(ch) || ch === ",")) {
+          if (current.trim()) tokens.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      if (current.trim()) tokens.push(current.trim());
+      return tokens;
+    }
+
+    function durationFromText(text) {
+      const clean = text.trim().replace(/[~-]$/, "");
+      const match = clean.match(/^(x)?(1|\/(?:2|4|8|16|32))(\.*)$/);
+      if (!match) return null;
+      const rest = Boolean(match[1]);
+      const value = match[2];
+      const denominator = value === "1" ? 1 : Number(value.slice(1));
+      let duration = value === "1" ? 1 : 1 / denominator;
+      const dotCount = match[3].length;
+      let added = duration;
+      for (let i = 0; i < dotCount; i += 1) {
+        added /= 2;
+        duration += added;
+      }
+      return { rest, denominator, duration, dots: dotCount, raw: clean };
+    }
+
+    function durationTokenFromValue(duration, rest = false) {
+      const candidates = [
+        ["1", 1],
+        ["/2.", .75],
+        ["/2", .5],
+        ["/4.", .375],
+        ["/4", .25],
+        ["/8.", .1875],
+        ["/8", .125],
+        ["/16.", .09375],
+        ["/16", .0625],
+        ["/32.", .046875],
+        ["/32", .03125],
+      ];
+      const exact = candidates.find((candidate) => Math.abs(candidate[1] - duration) < 0.00001);
+      const token = exact ? exact[0] : candidates.reduce((best, candidate) => {
+        return Math.abs(candidate[1] - duration) < Math.abs(best[1] - duration) ? candidate : best;
+      }, candidates.at(-1))[0];
+      return rest ? `x${token}` : token;
+    }
+
+    function durationTokensFromValue(duration, rest = false) {
+      const candidates = [
+        ["1", 1],
+        ["/2.", .75],
+        ["/2", .5],
+        ["/4.", .375],
+        ["/4", .25],
+        ["/8.", .1875],
+        ["/8", .125],
+        ["/16.", .09375],
+        ["/16", .0625],
+        ["/32.", .046875],
+        ["/32", .03125],
+      ];
+      const tokens = [];
+      let remaining = duration;
+      const epsilon = 0.00001;
+
+      while (remaining > epsilon) {
+        const candidate = candidates.find((item) => item[1] <= remaining + epsilon) || candidates.at(-1);
+        tokens.push(rest ? `x${candidate[0]}` : candidate[0]);
+        remaining -= candidate[1];
+      }
+
+      return tokens;
+    }
+
+    function defaultTupletInTimeOf(count) {
+      if (count === 3) return 2;
+      if (count === 6) return 4;
+      return count - 1;
+    }
+
+    function parseToken(token, factor = 1, tuplet = null, warnings = [], source = null) {
+      const tupletMatch = token.match(/^(\d+)(?:\/(1|2|4|8|16|32))?\((.+)\)$/);
+      if (tupletMatch) {
+        const count = Number(tupletMatch[1]);
+        const inTimeOf = defaultTupletInTimeOf(count);
+        const tupletUnit = tupletMatch[2] || "";
+        const inner = tokenize(tupletMatch[3]);
+        const id = `tuplet-${Math.random().toString(36).slice(2)}`;
+        return inner.flatMap((innerToken, innerIndex) => {
+          if (innerToken === "|") return [];
+          return parseToken(
+            innerToken,
+            factor * (inTimeOf / count),
+            { id, label: String(count), unit: tupletUnit },
+            warnings,
+            source ? { ...source, innerIndex } : source
+          );
+        });
+      }
+
+      const tokenWithTrailingTie = token.endsWith("-") ? `${token.slice(0, -1)}~` : token;
+      return tokenWithTrailingTie.split("-").flatMap((part, index, parts) => {
+        const parsed = durationFromText(part);
+        if (!parsed) {
+          warnings.push(`No pude leer "${part}".`);
+          return [];
+        }
+        return [{
+          ...parsed,
+          duration: parsed.duration * factor,
+          tieToNext: (index < parts.length - 1 || part.trim().endsWith("~")) && !parsed.rest,
+          tuplet,
+          source: source ? { ...source, partIndex: index } : source,
+        }];
+      });
+    }
+
+    function parseRhythm(input) {
+      const warnings = [];
+      const figures = [];
+      let measureIndex = 0;
+      let tokenIndex = 0;
+      tokenize(input).forEach((token) => {
+        if (token === "|") {
+          figures.push({ bar: true });
+          measureIndex += 1;
+          tokenIndex = 0;
+          return;
+        }
+        figures.push(...parseToken(token, 1, null, warnings, { measureIndex, tokenIndex }));
+        tokenIndex += 1;
+      });
+      return { figures, warnings };
+    }
+
+    function sourceKey(source) {
+      if (!source) return "";
+      return [
+        source.measureIndex,
+        source.tokenIndex,
+        source.innerIndex ?? "x",
+        source.partIndex ?? "x",
+      ].join(":");
+    }
+
+    function tupletKey(source) {
+      return source ? `${source.measureIndex}:${source.tokenIndex}` : "";
+    }
+
+    function hasSelectedTuplet(source) {
+      const key = tupletKey(source);
+      return selectedTuplets.some((selected) => tupletKey(selected) === key);
+    }
+
+    function hasSelectedSource(source) {
+      const key = sourceKey(source);
+      return selectedSources.some((selected) => sourceKey(selected) === key);
+    }
+
+    function uniqueSelectedSources() {
+      const seen = new Set();
+      return selectedSources.filter((source) => {
+        const key = sourceKey(source);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function tokenDuration(token) {
+      return parseToken(token, 1, null, []).reduce((total, figure) => total + figure.duration, 0);
+    }
+
+    function tokenRestForDuration(token) {
+      return durationTokenFromValue(tokenDuration(token), true);
+    }
+
+    function sameDurationTokenLike(token, duration) {
+      const parsed = durationFromText(token);
+      return durationTokenFromValue(duration, parsed ? parsed.rest : false);
+    }
+
+    function measureDurationText(measureText) {
+      return tokenize(measureText || "")
+        .filter((token) => token !== "|")
+        .reduce((total, token) => total + tokenDuration(token), 0);
+    }
+
+    function completeMeasureWithRests(measures, measureIndex) {
+      const meter = parseMeter(meterInput.value);
+      if (measureIndex == null || measureIndex < 0) return;
+      while (measures.length <= measureIndex) measures.push("");
+      if (!measures[measureIndex].trim()) return;
+      const used = measureDurationText(measures[measureIndex]);
+      const missing = meter.capacity - used;
+      if (missing <= 0.00001) return;
+      const rests = durationTokensFromValue(missing, true).join(" ");
+      measures[measureIndex] = measures[measureIndex].trim()
+        ? `${measures[measureIndex].trim()} ${rests}`
+        : rests;
+    }
+
+    function completeSelectedMeasure() {
+      const measures = splitMeasureText(rhythmInput.value);
+      completeMeasureWithRests(measures, selectedMeasureIndex);
+      rhythmInput.value = measures.map((measure) => measure.trim()).join(" | ");
+      update();
+    }
+
+    function splitTokenAcrossPulseBoundaries(token, startInMeasure) {
+      const parsed = durationFromText(token);
+      if (!parsed) return [{ measureOffset: 0, token, duration: tokenDuration(token) }];
+
+      const meter = parseMeter(meterInput.value);
+      const beatUnit = 1 / meter.unit;
+      const pieces = [];
+      let remaining = parsed.duration;
+      let position = startInMeasure;
+      let measureOffset = 0;
+      const epsilon = 0.00001;
+      const startsInsidePulse = Math.abs((startInMeasure % beatUnit)) > epsilon;
+
+      while (remaining > epsilon) {
+        if (position >= meter.capacity - epsilon) {
+          measureOffset += 1;
+          position = 0;
+        }
+        const nextBoundary = startsInsidePulse
+          ? Math.min(meter.capacity, (Math.floor((position + epsilon) / beatUnit) + 1) * beatUnit)
+          : meter.capacity;
+        const available = Math.max(0, nextBoundary - position);
+        const take = Math.min(remaining, available || remaining);
+        const hasMore = remaining - take > epsilon;
+        const pieceToken = durationTokenFromValue(take, parsed.rest);
+        pieces.push({
+          measureOffset,
+          token: !parsed.rest && hasMore ? `${pieceToken}~` : pieceToken,
+          duration: take,
+        });
+        remaining -= take;
+        position += take;
+      }
+
+      return pieces;
+    }
+
+    function groupedPieceTokens(pieces, measureOffset) {
+      return pieces
+        .filter((piece) => piece.measureOffset === measureOffset)
+        .map((piece) => piece.token);
+    }
+
+    function splitTieToken(token) {
+      const prepared = token.endsWith("-") ? `${token.slice(0, -1)}~` : token;
+      return prepared.split("-");
+    }
+
+    function joinTieToken(parts) {
+      return parts.join("-").replace(/~$/, "-");
+    }
+
+    function parseTupletToken(token) {
+      const match = token.match(/^(\d+)(?:\/(1|2|4|8|16|32))?\((.+)\)$/);
+      if (!match) return null;
+      return {
+        count: Number(match[1]),
+        unit: match[2] || "",
+        inner: tokenize(match[3]).filter((item) => item !== "|"),
+      };
+    }
+
+    function buildTupletToken(tuplet) {
+      return `${tuplet.count}${tuplet.unit ? `/${tuplet.unit}` : ""}(${tuplet.inner.join(" ")})`;
+    }
+
+    function addDotToToken(token) {
+      const tie = token.match(/[~-]$/)?.[0] || "";
+      const base = tie ? token.slice(0, -1) : token;
+      return `${base}.${tie}`;
+    }
+
+    function addTieToToken(token) {
+      if (!token || /[~-]$/.test(token)) return token;
+      return `${token}~`;
+    }
+
+    function replaceInTokenList(tokens, index, replacementToken) {
+      if (tokens[index] == null) return;
+      const selectedDuration = tokenDuration(tokens[index]);
+      const replacementDuration = tokenDuration(replacementToken);
+      const epsilon = 0.00001;
+      let consumeLastIndex = index;
+      let consumedDuration = selectedDuration;
+
+      while (replacementDuration > consumedDuration + epsilon && consumeLastIndex + 1 < tokens.length) {
+        consumeLastIndex += 1;
+        consumedDuration += tokenDuration(tokens[consumeLastIndex]);
+      }
+
+      const replacement = [replacementToken];
+      if (replacementDuration < consumedDuration - epsilon) {
+        replacement.push(sameDurationTokenLike(tokens[consumeLastIndex], consumedDuration - replacementDuration));
+      }
+
+      tokens.splice(index, consumeLastIndex - index + 1, ...replacement);
+    }
+
+    function replaceSourceInTokens(tokens, source, replacementToken) {
+      const original = tokens[source.tokenIndex];
+      if (original == null) return;
+      const tuplet = parseTupletToken(original);
+
+      if (tuplet && source.innerIndex != null) {
+        const innerToken = tuplet.inner[source.innerIndex];
+        const innerParts = splitTieToken(innerToken || "");
+        if (source.partIndex != null && innerParts.length > 1) {
+          replaceInTokenList(innerParts, source.partIndex, replacementToken);
+          tuplet.inner[source.innerIndex] = joinTieToken(innerParts);
+        } else {
+          replaceInTokenList(tuplet.inner, source.innerIndex, replacementToken);
+        }
+        tokens[source.tokenIndex] = buildTupletToken(tuplet);
+        return;
+      }
+
+      const parts = splitTieToken(original);
+      if (source.partIndex != null && parts.length > 1) {
+        replaceInTokenList(parts, source.partIndex, replacementToken);
+        tokens[source.tokenIndex] = joinTieToken(parts);
+        return;
+      }
+
+      replaceInTokenList(tokens, source.tokenIndex, replacementToken);
+    }
+
+    function replaceSourceAcrossMeasures(measures, source, replacementToken) {
+      const tokens = tokenize(measures[source.measureIndex] || "").filter((token) => token !== "|");
+      if (tokens[source.tokenIndex] == null) return;
+      const originalParts = splitTieToken(tokens[source.tokenIndex]);
+      if (source.innerIndex != null || (source.partIndex != null && originalParts.length > 1)) {
+        replaceSourceInTokens(tokens, source, replacementToken);
+        measures[source.measureIndex] = tokens.join(" ");
+        return;
+      }
+
+      const meter = parseMeter(meterInput.value);
+      const replacementDuration = tokenDuration(replacementToken);
+      const beforeDuration = tokens
+        .slice(0, source.tokenIndex)
+        .reduce((total, token) => total + tokenDuration(token), 0);
+      const epsilon = 0.00001;
+      const pieces = splitTokenAcrossPulseBoundaries(replacementToken, beforeDuration);
+      const currentMeasurePieces = groupedPieceTokens(pieces, 0);
+      const currentMeasureDuration = pieces
+        .filter((piece) => piece.measureOffset === 0)
+        .reduce((total, piece) => total + piece.duration, 0);
+
+      let consumeLastIndex = source.tokenIndex;
+      let consumedDuration = tokenDuration(tokens[source.tokenIndex]);
+      while (currentMeasureDuration > consumedDuration + epsilon && consumeLastIndex + 1 < tokens.length) {
+        consumeLastIndex += 1;
+        consumedDuration += tokenDuration(tokens[consumeLastIndex]);
+      }
+
+      const currentReplacement = [...currentMeasurePieces];
+      if (currentMeasureDuration < consumedDuration - epsilon) {
+        currentReplacement.push(sameDurationTokenLike(tokens[consumeLastIndex], consumedDuration - currentMeasureDuration));
+      }
+
+      tokens.splice(source.tokenIndex, consumeLastIndex - source.tokenIndex + 1, ...currentReplacement);
+      measures[source.measureIndex] = tokens.join(" ");
+
+      const maxOffset = Math.max(...pieces.map((piece) => piece.measureOffset));
+      for (let offset = 1; offset <= maxOffset; offset += 1) {
+        const nextMeasureIndex = source.measureIndex + offset;
+        while (measures.length <= nextMeasureIndex) measures.push("");
+        const measurePieces = groupedPieceTokens(pieces, offset);
+        if (!measurePieces.length) continue;
+        const nextTokens = tokenize(measures[nextMeasureIndex] || "").filter((token) => token !== "|");
+        if (nextTokens.length) {
+          measures[nextMeasureIndex] = nextTokens.join(" ");
+          replaceTokenRange(measures, nextMeasureIndex, 0, 0, measurePieces.join("-").replace(/~-/g, "-"));
+        } else {
+          measures[nextMeasureIndex] = measurePieces.join(" ");
+        }
+      }
+    }
+
+    function sourceTokenText(tokens, source) {
+      const original = tokens[source.tokenIndex] || "";
+      const tuplet = parseTupletToken(original);
+      if (tuplet && source.innerIndex != null) {
+        const innerToken = tuplet.inner[source.innerIndex] || "";
+        const innerParts = splitTieToken(innerToken);
+        return innerParts[source.partIndex ?? 0] || innerToken;
+      }
+      const parts = splitTieToken(original);
+      return parts[source.partIndex ?? 0] || original;
+    }
+
+    function layoutMeasures(figures, capacity) {
+      const measures = [{ items: [], used: 0 }];
+      const epsilon = 0.00001;
+
+      function nextMeasure(force = false) {
+        if (force || measures.at(-1).items.length || measures.at(-1).used > epsilon) {
+          measures.push({ items: [], used: 0 });
+        }
+      }
+
+      figures.forEach((figure) => {
+        if (figure.bar) {
+          nextMeasure(true);
+          return;
+        }
+        let current = measures.at(-1);
+        if (current.used + figure.duration > capacity + epsilon && current.items.length) {
+          measures.push({ items: [], used: 0 });
+          current = measures.at(-1);
+        }
+        current.items.push({ ...figure, start: current.used });
+        current.used += figure.duration;
+      });
+
+      return measures;
+    }
+
+    function clearSvg() {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+    }
+
+    function noteheadFor(denominator) {
+      if (denominator === 1) return NOTEHEAD_WHOLE;
+      if (denominator === 2) return NOTEHEAD_HALF;
+      return NOTEHEAD_BLACK;
+    }
+
+    function beamLevels(denominator) {
+      if (denominator >= 32) return 3;
+      if (denominator >= 16) return 2;
+      if (denominator >= 8) return 1;
+      return 0;
+    }
+
+    function drawText(parent, text, x, y, className, attrs = {}) {
+      const el = makeEl("text", { x, y, class: className, ...attrs });
+      el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    }
+
+    function drawFlag(parent, x, y, levels) {
+      for (let level = 0; level < levels; level += 1) {
+        const offset = level * 7;
+        parent.appendChild(makeEl("path", {
+          d: `M ${x} ${y + offset} C ${x + 22} ${y + offset + 5}, ${x + 20} ${y + offset + 18}, ${x + 7} ${y + offset + 19}`,
+          fill: "none",
+          stroke: "#171717",
+          "stroke-width": "2",
+          "stroke-linecap": "round",
+        }));
+      }
+    }
+
+    function render(measures, meter) {
+      clearSvg();
+      const measureWidth = 250;
+      const marginX = 34;
+      const top = 26;
+      const y = 88;
+      const barTop = y - 34;
+      const barBottom = y + 34;
+      const width = marginX * 2 + measureWidth * Math.max(1, measures.length);
+      const height = 142;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("width", width);
+      svg.setAttribute("height", height);
+
+      const positioned = [];
+      const beatUnit = 1 / meter.unit;
+      const epsilon = 0.00001;
+
+      function pulseIndex(item) {
+        return Math.floor((item.start + epsilon) / beatUnit);
+      }
+
+      function canBeamTogether(first, second) {
+        return first &&
+          second &&
+          !first.rest &&
+          !second.rest &&
+          first.measureIndex === second.measureIndex &&
+          beamLevels(first.denominator) > 0 &&
+          beamLevels(second.denominator) > 0 &&
+          pulseIndex(first) === pulseIndex(second);
+      }
+
+      function visualWeight(item) {
+        if (item.tuplet) return 1.25;
+        if (item.denominator >= 16) return .72;
+        if (item.denominator >= 8) return .9;
+        if (item.denominator === 4) return 1.08;
+        if (item.denominator === 2) return 1.35;
+        return 1.7;
+      }
+
+      function visualPositions(measure, startX) {
+        if (!measure.items.length) return new Map();
+        const innerStart = startX + 22;
+        const innerWidth = measureWidth - 44;
+        const weights = measure.items.map((item) => visualWeight(item));
+        const totalWeight = weights.reduce((total, weight) => total + weight, 0);
+        const slots = new Map();
+        let cursor = innerStart;
+
+        measure.items.forEach((item, index) => {
+          const slotWidth = innerWidth * (weights[index] / totalWeight);
+          slots.set(item, cursor + slotWidth / 2);
+          cursor += slotWidth;
+        });
+
+        return slots;
+      }
+
+      measures.forEach((measure, measureIndex) => {
+        const startX = marginX + measureIndex * measureWidth;
+        const endX = startX + measureWidth;
+        const slots = visualPositions(measure, startX);
+        svg.appendChild(makeEl("rect", {
+          x: startX,
+          y: 8,
+          width: measureWidth,
+          height: height - 16,
+          class: measureIndex === selectedMeasureIndex ? "measure-zone measure-selected" : "measure-zone",
+          "data-measure": measureIndex,
+        }));
+        svg.appendChild(makeEl("line", { x1: startX, y1: barTop, x2: startX, y2: barBottom, class: "barline" }));
+        svg.appendChild(makeEl("line", { x1: endX, y1: barTop, x2: endX, y2: barBottom, class: "barline" }));
+        drawText(svg, String(measureIndex + 1), startX + measureWidth / 2, top, "measure-label");
+
+        measure.items.forEach((item) => {
+          const x = slots.get(item) ?? (startX + 22 + (item.start / meter.capacity) * (measureWidth - 44));
+          const itemData = { ...item, x, y, measureIndex };
+          positioned.push(itemData);
+
+          if (hasSelectedSource(item.source)) {
+            svg.appendChild(makeEl("rect", {
+              x: x - 18,
+              y: y - 54,
+              width: 36,
+              height: 84,
+              rx: 5,
+              class: "item-selected",
+            }));
+          }
+
+          if (item.rest) {
+            drawText(svg, RESTS[item.denominator] || RESTS[4], x, y - 2, "music", { "text-anchor": "middle" });
+          } else {
+            drawText(svg, noteheadFor(item.denominator), x, y, "music", { "text-anchor": "middle" });
+            if (item.denominator !== 1) {
+              const stemX = x + 8;
+              const stemTop = y - 43;
+              svg.appendChild(makeEl("line", { x1: stemX, y1: y - 4, x2: stemX, y2: stemTop, class: "stem" }));
+              itemData.stemX = stemX;
+              itemData.stemTop = stemTop;
+            }
+          }
+
+          for (let dot = 0; dot < item.dots; dot += 1) {
+            svg.appendChild(makeEl("circle", { cx: x + 18 + dot * 8, cy: y, r: 2.2, class: "dot" }));
+          }
+        });
+      });
+
+      positioned.forEach((item, index) => {
+        if (!item.tieToNext) return;
+        const next = positioned[index + 1];
+        if (!next) return;
+        const controlY = item.y + 30;
+        svg.appendChild(makeEl("path", {
+          d: `M ${item.x + 10} ${item.y + 19} Q ${(item.x + next.x) / 2} ${controlY} ${next.x - 10} ${next.y + 19}`,
+          class: "tie",
+        }));
+      });
+
+      positioned.forEach((item, index) => {
+        if (item.rest || beamLevels(item.denominator) === 0) return;
+        const previous = positioned[index - 1];
+        const next = positioned[index + 1];
+        const hasBeamNeighbor = canBeamTogether(previous, item) || canBeamTogether(item, next);
+        if (!hasBeamNeighbor) drawFlag(svg, item.stemX, item.stemTop, beamLevels(item.denominator));
+      });
+
+      for (let i = 0; i < positioned.length - 1; i += 1) {
+        const current = positioned[i];
+        const next = positioned[i + 1];
+        if (!canBeamTogether(current, next)) continue;
+        const levels = Math.min(beamLevels(current.denominator), beamLevels(next.denominator));
+        for (let level = 0; level < levels; level += 1) {
+          svg.appendChild(makeEl("line", {
+            x1: current.stemX,
+            y1: current.stemTop + level * 7,
+            x2: next.stemX,
+            y2: next.stemTop + level * 7,
+            class: "beam",
+          }));
+        }
+      }
+
+      positioned.forEach((item, index) => {
+        if (item.rest || beamLevels(item.denominator) < 2) return;
+        const previous = positioned[index - 1];
+        const next = positioned[index + 1];
+        const hasPrimaryBeam = canBeamTogether(previous, item) || canBeamTogether(item, next);
+        if (!hasPrimaryBeam) return;
+
+        for (let level = 2; level <= beamLevels(item.denominator); level += 1) {
+          const previousSupports = canBeamTogether(previous, item) && beamLevels(previous.denominator) >= level;
+          const nextSupports = canBeamTogether(item, next) && beamLevels(next.denominator) >= level;
+          if (previousSupports || nextSupports) continue;
+
+          const direction = canBeamTogether(item, next) ? 1 : -1;
+          svg.appendChild(makeEl("line", {
+            x1: item.stemX,
+            y1: item.stemTop + (level - 1) * 7,
+            x2: item.stemX + direction * 16,
+            y2: item.stemTop + (level - 1) * 7,
+            class: "beam",
+          }));
+        }
+      });
+
+      const tupletGroups = new Map();
+      positioned.forEach((item) => {
+        if (!item.tuplet) return;
+        if (!tupletGroups.has(item.tuplet.id)) tupletGroups.set(item.tuplet.id, { label: item.tuplet.label, items: [] });
+        tupletGroups.get(item.tuplet.id).items.push(item);
+      });
+
+      tupletGroups.forEach((group) => {
+        const first = group.items[0];
+        const last = group.items.at(-1);
+        if (!first || !last) return;
+        const yTop = y - 61;
+        const tupletSource = {
+          measureIndex: first.source.measureIndex,
+          tokenIndex: first.source.tokenIndex,
+        };
+        svg.appendChild(makeEl("path", {
+          d: `M ${first.x - 10} ${yTop + 7} L ${first.x - 10} ${yTop} L ${last.x + 10} ${yTop} L ${last.x + 10} ${yTop + 7}`,
+          class: hasSelectedTuplet(tupletSource) ? "tuplet-bracket tuplet-selected" : "tuplet-bracket",
+        }));
+        drawText(svg, group.label, (first.x + last.x) / 2, yTop - 5, "tuplet-number");
+        const zone = makeEl("rect", {
+          x: first.x - 18,
+          y: yTop - 18,
+          width: Math.max(36, last.x - first.x + 36),
+          height: 38,
+          rx: 5,
+          class: "tuplet-zone",
+        });
+        zone.addEventListener("click", (event) => {
+          event.stopPropagation();
+          selectedMeasureIndex = tupletSource.measureIndex;
+          selectedSources = [];
+          selectedTuplets = hasSelectedTuplet(tupletSource) && event.shiftKey
+            ? selectedTuplets.filter((selected) => tupletKey(selected) !== tupletKey(tupletSource))
+            : event.shiftKey
+              ? [...selectedTuplets, tupletSource]
+              : [tupletSource];
+          update();
+        });
+        svg.appendChild(zone);
+      });
+
+      positioned.forEach((item) => {
+        if (!item.source) return;
+        const zone = makeEl("rect", {
+          x: item.x - 20,
+          y: item.y - 58,
+          width: 40,
+          height: 92,
+          rx: 5,
+          class: "item-zone",
+        });
+        zone.addEventListener("click", (event) => {
+          event.stopPropagation();
+          selectedMeasureIndex = item.source.measureIndex;
+          const source = { ...item.source };
+          const key = sourceKey(source);
+          if (event.shiftKey) {
+            selectedSources = hasSelectedSource(source)
+              ? selectedSources.filter((selected) => sourceKey(selected) !== key)
+              : [...selectedSources, source];
+          } else {
+            selectedSources = [source];
+          }
+          selectedTuplets = [];
+          update();
+        });
+        svg.appendChild(zone);
+      });
+
+      svg.querySelectorAll(".measure-zone").forEach((zone) => {
+        zone.addEventListener("click", () => {
+          const nextMeasureIndex = Number(zone.getAttribute("data-measure"));
+          if (nextMeasureIndex !== selectedMeasureIndex) {
+            const measures = splitMeasureText(rhythmInput.value);
+            completeMeasureWithRests(measures, selectedMeasureIndex);
+            rhythmInput.value = measures.map((measure) => measure.trim()).join(" | ");
+          }
+          selectedMeasureIndex = nextMeasureIndex;
+          selectedSources = [];
+          selectedTuplets = [];
+          update();
+        });
+      });
+    }
+
+    function update() {
+      const meter = parseMeter(meterInput.value);
+      const parsed = parseRhythm(rhythmInput.value);
+      const measures = layoutMeasures(parsed.figures, meter.capacity);
+      render(measures, meter);
+      const messages = [meter.warning, ...parsed.warnings].filter(Boolean);
+      warning.textContent = messages.join(" ");
+      updateTupleStatus();
+    }
+
+    function updateTupleStatus() {
+      if (!openTuplet) {
+        tupleStatus.textContent = "";
+        document.querySelectorAll("[data-tuplet-count]").forEach((button) => button.classList.remove("active-tuplet"));
+        return;
+      }
+      tupleStatus.innerHTML = `Grupo abierto:<span class="tuple-preview">${openTuplet.items.map(previewToken).join("")}</span>`;
+      document.querySelectorAll("[data-tuplet-count]").forEach((button) => {
+        const isActive = button.getAttribute("data-tuplet-count") === String(openTuplet.count) &&
+          button.getAttribute("data-tuplet-unit") === String(openTuplet.unit);
+        button.classList.toggle("active-tuplet", isActive);
+      });
+    }
+
+    function previewToken(token) {
+      const clean = token.replace(/~$/, "");
+      const parsed = durationFromText(clean);
+      if (!parsed) return `<span class="tie-mark">?</span>`;
+      const dots = ".".repeat(parsed.dots);
+      const tie = token.endsWith("~") || token.endsWith("-") ? `<span class="tie-mark">-</span>` : "";
+      const glyph = parsed.rest ? (RESTS[parsed.denominator] || RESTS[4]) : noteheadFor(parsed.denominator);
+      return `<span class="music">${glyph}</span>${dots ? `<span class="tie-mark">${dots}</span>` : ""}${tie}`;
+    }
+
+    function openTupletGroup(count, unit) {
+      openTuplet = { count: Number(count), unit: Number(unit), items: [], measureIndex: selectedMeasureIndex };
+      updateTupleStatus();
+    }
+
+    function closeTupletGroup() {
+      if (!openTuplet) return;
+      if (!openTuplet.items.length) {
+        openTuplet = null;
+        updateTupleStatus();
+        return;
+      }
+      selectedMeasureIndex = openTuplet.measureIndex;
+      const value = `${openTuplet.count}/${openTuplet.unit}(${openTuplet.items.join(" ")})`;
+      openTuplet = null;
+      appendMeasureToken(value);
+      updateTupleStatus();
+    }
+
+    function cancelTupletGroup() {
+      openTuplet = null;
+      updateTupleStatus();
+    }
+
+    function tupletTargetDuration(tuplet) {
+      return tuplet.count / tuplet.unit;
+    }
+
+    function tupletUsedDuration(tuplet) {
+      return tuplet.items.reduce((total, item) => {
+        const parsed = durationFromText(item);
+        return total + (parsed ? parsed.duration : 0);
+      }, 0);
+    }
+
+    function addToOpenTuplet(value) {
+      if (!openTuplet) return false;
+
+      if (value === "." || value === "-") {
+        const last = openTuplet.items.length - 1;
+        if (last >= 0) openTuplet.items[last] += value;
+        updateTupleStatus();
+        return true;
+      }
+
+      const parsed = durationFromText(value);
+      if (!parsed) return true;
+
+      const target = tupletTargetDuration(openTuplet);
+      const used = tupletUsedDuration(openTuplet);
+      const nextTotal = used + parsed.duration;
+      const epsilon = 0.00001;
+
+      if (nextTotal < target - epsilon) {
+        openTuplet.items.push(value);
+        updateTupleStatus();
+        return true;
+      }
+
+      if (Math.abs(nextTotal - target) <= epsilon) {
+        openTuplet.items.push(value);
+        closeTupletGroup();
+        return true;
+      }
+
+      const remainingInside = Math.max(0, target - used);
+      const overflow = nextTotal - target;
+      if (remainingInside > epsilon) {
+        const insideToken = durationTokenFromValue(remainingInside, parsed.rest);
+        openTuplet.items.push(parsed.rest ? insideToken : `${insideToken}~`);
+      }
+      const overflowToken = durationTokenFromValue(overflow, parsed.rest);
+      closeTupletGroup();
+      appendMeasureToken(overflowToken);
+      return true;
+    }
+
+    function splitMeasureText(input) {
+      const measures = [];
+      let current = "";
+      let depth = 0;
+      for (const ch of input) {
+        if (ch === "(") depth += 1;
+        if (ch === ")") depth = Math.max(0, depth - 1);
+        if (depth === 0 && ch === "|") {
+          measures.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      measures.push(current.trim());
+      return measures;
+    }
+
+    function writeMeasureText(measures) {
+      rhythmInput.value = measures.map((measure) => measure.trim()).join(" | ");
+      update();
+    }
+
+    function replaceTokenRange(measures, measureIndex, firstIndex, lastIndex, replacementToken) {
+      const tokens = tokenize(measures[measureIndex] || "").filter((token) => token !== "|");
+      if (!tokens.length || firstIndex < 0 || firstIndex >= tokens.length) return;
+
+      const safeLastIndex = Math.min(lastIndex, tokens.length - 1);
+      const selectedDuration = tokens.slice(firstIndex, safeLastIndex + 1).reduce((total, token) => total + tokenDuration(token), 0);
+      const replacementDuration = tokenDuration(replacementToken);
+      const epsilon = 0.00001;
+      let consumeLastIndex = safeLastIndex;
+      let consumedDuration = selectedDuration;
+
+      while (replacementDuration > consumedDuration + epsilon && consumeLastIndex + 1 < tokens.length) {
+        consumeLastIndex += 1;
+        consumedDuration += tokenDuration(tokens[consumeLastIndex]);
+      }
+
+      const replacement = [replacementToken];
+      if (replacementDuration < consumedDuration - epsilon) {
+        const remainderDuration = consumedDuration - replacementDuration;
+        const consumedToken = tokens[consumeLastIndex];
+        replacement.push(sameDurationTokenLike(consumedToken, remainderDuration));
+      }
+
+      tokens.splice(firstIndex, consumeLastIndex - firstIndex + 1, ...replacement);
+      measures[measureIndex] = tokens.join(" ");
+    }
+
+    function replaceTokenRangeWithTokens(measures, measureIndex, firstIndex, lastIndex, replacementTokens) {
+      const tokens = tokenize(measures[measureIndex] || "").filter((token) => token !== "|");
+      if (!tokens.length || firstIndex < 0 || firstIndex >= tokens.length) return;
+
+      const safeLastIndex = Math.min(lastIndex, tokens.length - 1);
+      const selectedDuration = tokens
+        .slice(firstIndex, safeLastIndex + 1)
+        .reduce((total, token) => total + tokenDuration(token), 0);
+      const replacementDuration = replacementTokens.reduce((total, token) => total + tokenDuration(token), 0);
+      const epsilon = 0.00001;
+      let consumeLastIndex = safeLastIndex;
+      let consumedDuration = selectedDuration;
+
+      while (replacementDuration > consumedDuration + epsilon && consumeLastIndex + 1 < tokens.length) {
+        consumeLastIndex += 1;
+        consumedDuration += tokenDuration(tokens[consumeLastIndex]);
+      }
+
+      const replacement = [...replacementTokens];
+      if (replacementDuration < consumedDuration - epsilon) {
+        replacement.push(sameDurationTokenLike(tokens[consumeLastIndex], consumedDuration - replacementDuration));
+      }
+
+      tokens.splice(firstIndex, consumeLastIndex - firstIndex + 1, ...replacement);
+      measures[measureIndex] = tokens.join(" ");
+    }
+
+    function replaceSelectionWith(value) {
+      const sources = uniqueSelectedSources();
+      if (!sources.length) return false;
+      if (sources.length === 1) {
+        const source = sources[0];
+        const measures = splitMeasureText(rhythmInput.value);
+        replaceSourceAcrossMeasures(measures, source, value);
+        selectedSources = [];
+        writeMeasureText(measures);
+        return true;
+      }
+
+      const measureIndex = sources[0].measureIndex;
+      const sameMeasureSources = sources
+        .filter((source) => source.measureIndex === measureIndex)
+        .sort((a, b) => a.tokenIndex - b.tokenIndex);
+      const firstIndex = sameMeasureSources[0].tokenIndex;
+      const lastIndex = sameMeasureSources.at(-1).tokenIndex;
+      const measures = splitMeasureText(rhythmInput.value);
+      replaceTokenRange(measures, measureIndex, firstIndex, lastIndex, value);
+      selectedSources = [];
+      writeMeasureText(measures);
+      return true;
+    }
+
+    function dotSelection() {
+      const sources = uniqueSelectedSources();
+      if (!sources.length) return false;
+      const source = sources[0];
+      const measures = splitMeasureText(rhythmInput.value);
+      const tokens = tokenize(measures[source.measureIndex] || "").filter((token) => token !== "|");
+      const token = sourceTokenText(tokens, source);
+      if (!token) return false;
+      replaceSourceAcrossMeasures(measures, source, addDotToToken(token));
+      selectedSources = [];
+      writeMeasureText(measures);
+      return true;
+    }
+
+    function tieSelection() {
+      const sources = uniqueSelectedSources();
+      if (!sources.length) return false;
+      const source = sources[0];
+      const measures = splitMeasureText(rhythmInput.value);
+      const tokens = tokenize(measures[source.measureIndex] || "").filter((token) => token !== "|");
+      const token = sourceTokenText(tokens, source);
+      if (!token) return false;
+      replaceSourceInTokens(tokens, source, addTieToToken(token));
+      measures[source.measureIndex] = tokens.join(" ");
+      selectedSources = [];
+      writeMeasureText(measures);
+      return true;
+    }
+
+    function deleteSelection() {
+      if (selectedTuplets.length) {
+        const measures = splitMeasureText(rhythmInput.value);
+        const grouped = new Map();
+        selectedTuplets.forEach((source) => {
+          if (!grouped.has(source.measureIndex)) grouped.set(source.measureIndex, []);
+          grouped.get(source.measureIndex).push(source);
+        });
+
+        grouped.forEach((sources, measureIndex) => {
+          sources
+            .sort((a, b) => b.tokenIndex - a.tokenIndex)
+            .forEach((source) => {
+              const tokens = tokenize(measures[measureIndex] || "").filter((token) => token !== "|");
+              const tuplet = parseTupletToken(tokens[source.tokenIndex] || "");
+              if (!tuplet) return;
+              replaceTokenRangeWithTokens(measures, measureIndex, source.tokenIndex, source.tokenIndex, tuplet.inner);
+            });
+        });
+
+        selectedTuplets = [];
+        selectedSources = [];
+        writeMeasureText(measures);
+        return;
+      }
+
+      const sources = uniqueSelectedSources();
+      if (!sources.length) {
+        const measures = splitMeasureText(rhythmInput.value);
+        while (measures.length <= selectedMeasureIndex) measures.push("");
+        measures[selectedMeasureIndex] = "";
+        selectedSources = [];
+        writeMeasureText(measures);
+        return;
+      }
+
+      const measures = splitMeasureText(rhythmInput.value);
+      const grouped = new Map();
+      sources.forEach((source) => {
+        if (!grouped.has(source.measureIndex)) grouped.set(source.measureIndex, []);
+        grouped.get(source.measureIndex).push(source);
+      });
+
+      grouped.forEach((measureSources, measureIndex) => {
+        const tokens = tokenize(measures[measureIndex] || "").filter((token) => token !== "|");
+        measureSources
+          .sort((a, b) => sourceKey(b).localeCompare(sourceKey(a)))
+          .forEach((source) => {
+          const token = sourceTokenText(tokens, source);
+          if (!token) return;
+          replaceSourceInTokens(tokens, source, tokenRestForDuration(token));
+        });
+        measures[measureIndex] = tokens.join(" ");
+      });
+
+      selectedSources = [];
+      writeMeasureText(measures);
+    }
+
+    function autoSpaceRhythm() {
+      const measures = splitMeasureText(rhythmInput.value).map((measure) => {
+        return tokenize(measure).filter((token) => token !== "|").join(" ");
+      });
+      rhythmInput.value = measures.join(" | ");
+      selectedSources = [];
+      update();
+    }
+
+    function appendMeasureToken(value) {
+      const measures = splitMeasureText(rhythmInput.value);
+      while (measures.length <= selectedMeasureIndex) measures.push("");
+
+      if (value === "|") {
+        completeMeasureWithRests(measures, selectedMeasureIndex);
+        if (selectedMeasureIndex === measures.length - 1) measures.push("");
+        selectedMeasureIndex += 1;
+        writeMeasureText(measures);
+        return;
+      }
+
+      const current = measures[selectedMeasureIndex].trim();
+      const compact = value === "." || value === "-" || current.endsWith("-");
+      if (!compact && durationFromText(value)) {
+        const start = measureDurationText(current);
+        const pieces = splitTokenAcrossPulseBoundaries(value, start);
+        const maxOffset = Math.max(...pieces.map((piece) => piece.measureOffset));
+        for (let offset = 0; offset <= maxOffset; offset += 1) {
+          const measureIndex = selectedMeasureIndex + offset;
+          while (measures.length <= measureIndex) measures.push("");
+          const tokens = groupedPieceTokens(pieces, offset);
+          if (!tokens.length) continue;
+          if (offset > 0 && measures[measureIndex].trim()) {
+            replaceTokenRange(
+              measures,
+              measureIndex,
+              0,
+              0,
+              tokens.join("-").replace(/~-/g, "-")
+            );
+          } else {
+            measures[measureIndex] = measures[measureIndex].trim()
+              ? `${measures[measureIndex].trim()} ${tokens.join(" ")}`
+              : tokens.join(" ");
+          }
+        }
+        writeMeasureText(measures);
+        return;
+      }
+      measures[selectedMeasureIndex] = current ? `${current}${compact ? "" : " "}${value}` : value;
+      writeMeasureText(measures);
+    }
+
+    function appendToSelectedMeasure(value) {
+      if (openTuplet && value !== "|") {
+        addToOpenTuplet(value);
+        return;
+      }
+      if (value === "." && dotSelection()) {
+        return;
+      }
+      if (value === "-" && tieSelection()) {
+        return;
+      }
+      if (value !== "." && value !== "-" && value !== "|" && replaceSelectionWith(value)) {
+        return;
+      }
+      appendMeasureToken(value);
+    }
+
+    function insertAtCursor(value, options = {}) {
+      const start = rhythmInput.selectionStart;
+      const end = rhythmInput.selectionEnd;
+      const before = rhythmInput.value.slice(0, start);
+      const after = rhythmInput.value.slice(end);
+      const compact = options.compact || value === "." || value === "-";
+      let insertion = value;
+
+      if (!compact) {
+        const leftSpace = before.length === 0 || /\s$/.test(before) ? "" : " ";
+        const rightSpace = after.length === 0 || /^\s/.test(after) ? "" : " ";
+        insertion = `${leftSpace}${value}${rightSpace}`;
+      }
+
+      rhythmInput.value = before + insertion + after;
+      const nextCursor = before.length + insertion.length;
+      rhythmInput.focus();
+      rhythmInput.setSelectionRange(nextCursor, nextCursor);
+      update();
+    }
+
+    document.querySelectorAll("[data-insert]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const value = button.getAttribute("data-insert");
+        appendToSelectedMeasure(value);
+      });
+    });
+
+    document.querySelectorAll("[data-action]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.getAttribute("data-action") === "clear") {
+          rhythmInput.value = "";
+          openTuplet = null;
+          rhythmInput.focus();
+          update();
+        } else if (button.getAttribute("data-action") === "cancel-tuplet") {
+          cancelTupletGroup();
+        } else if (button.getAttribute("data-action") === "delete-selection") {
+          deleteSelection();
+        } else if (button.getAttribute("data-action") === "auto-space") {
+          autoSpaceRhythm();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-tuplet-count]").forEach((button) => {
+      button.addEventListener("click", () => {
+        openTupletGroup(button.getAttribute("data-tuplet-count"), button.getAttribute("data-tuplet-unit"));
+      });
+    });
+
+    stage.addEventListener("click", (event) => {
+      if (event.target === stage || event.target === svg) {
+        completeSelectedMeasure();
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      completeSelectedMeasure();
+    });
+
+    meterInput.addEventListener("input", update);
+    rhythmInput.addEventListener("input", update);
+    update();
+  </script>
+</body>
+</html>
