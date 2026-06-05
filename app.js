@@ -3846,6 +3846,7 @@ function makeBlankPage() {
 
 function makeMeasure() {
   return {
+    pageBreakBefore: false,
     form: "",
     ending: "",
     jump: "",
@@ -4106,6 +4107,7 @@ function normalizeSectionLabelsInDocument(targetSong = song) {
 
 function normalizeMeasure(raw) {
   const measure = makeMeasure();
+  measure.pageBreakBefore = raw?.pageBreakBefore === true;
   measure.form = raw?.form || raw?.formMark || "";
   if (raw?._autoForm) measure._autoForm = true;
   measure.ending = raw?.ending || "";
@@ -4168,32 +4170,78 @@ function normalizeSlotPulse(value) {
 }
 
 function splitMeasuresIntoPages(measures, settings) {
-  const perPage = Math.max(1, Math.round(settings.measuresPerSystem * settings.systemsPerPage));
   const src = measures.length ? measures : [makeMeasure()];
+  const systems = splitMeasuresIntoSystems(src, settings);
+  const pages = packSystemsIntoPages(systems, settings);
+  return pages.length ? pages : [{ measures: src.slice(0, 1) }];
+}
+
+function measuresPerSystemValue(settings = song?.settings || DEFAULT_SETTINGS) {
+  return Math.max(1, Math.round(Number(settings.measuresPerSystem || DEFAULT_SETTINGS.measuresPerSystem || 4)));
+}
+
+function systemsPerPageValue(settings = song?.settings || DEFAULT_SETTINGS) {
+  return Math.max(1, Math.round(Number(settings.systemsPerPage || DEFAULT_SETTINGS.systemsPerPage || 4)));
+}
+
+function splitMeasuresIntoSystems(measures, settings = song?.settings || DEFAULT_SETTINGS) {
+  const mps = measuresPerSystemValue(settings);
+  const systems = [];
+
+  for (let i = 0; i < measures.length; i += mps) {
+    const systemMeasures = measures.slice(i, i + mps);
+    if (!systemMeasures.length) continue;
+    systems.push({
+      measures: systemMeasures,
+      forcedPageBreak: systemMeasures[0]?.pageBreakBefore === true && systems.length > 0
+    });
+  }
+
+  return systems;
+}
+
+function packSystemsIntoPages(systems, settings = song?.settings || DEFAULT_SETTINGS) {
+  const s = scoreSettings(settings);
+  const maxSystems = systemsPerPageValue(settings);
+  const pageBottom = Number(s.pageHeight || 850) - Number(s.marginBottom || 48);
   const pages = [];
-  for (let i = 0; i < src.length; i += perPage) {
-    pages.push({ measures: src.slice(i, i + perPage) });
+  let current = [];
+  let lastY = null;
+  let lastMetrics = null;
+
+  systems.forEach((system, index) => {
+    const metrics = systemContentMetrics(system.measures, s);
+    const nextY = current.length
+      ? nextSystemY(lastY, lastMetrics, metrics, s)
+      : firstSystemY(s);
+    const wouldExceedSystemCount = current.length >= maxSystems;
+    const wouldOverflowPage = current.length > 0 && nextY + metrics.bottom > pageBottom;
+    const shouldBreak = current.length > 0 && (system.forcedPageBreak || wouldExceedSystemCount || wouldOverflowPage);
+
+    if (shouldBreak) {
+      pages.push({ measures: current.flatMap(item => item.measures) });
+      current = [];
+      lastY = null;
+      lastMetrics = null;
+    }
+
+    const y = current.length
+      ? nextSystemY(lastY, lastMetrics, metrics, s)
+      : firstSystemY(s);
+    current.push({ ...system, metrics, y, sourceIndex: index });
+    lastY = y;
+    lastMetrics = metrics;
+  });
+
+  if (current.length) {
+    pages.push({ measures: current.flatMap(item => item.measures) });
   }
   return pages;
 }
 
 function normalizeAllPagesMeasureCount(targetSong = song) {
-  const perPage = Math.max(1, Math.round((targetSong.settings.measuresPerSystem || 4) * (targetSong.settings.systemsPerPage || 4)));
-  const normalizedPages = [];
-
-  targetSong.pages.forEach(page => {
-    const measures = Array.isArray(page.measures) ? page.measures : [];
-
-    for (let i = 0; i < measures.length; i += perPage) {
-      normalizedPages.push({ measures: measures.slice(i, i + perPage) });
-    }
-
-    if (!measures.length) {
-      normalizedPages.push({ measures: [] });
-    }
-  });
-
-  targetSong.pages = normalizedPages.length ? normalizedPages : [{ measures: [] }];
+  const measures = flatDocumentMeasures(targetSong);
+  targetSong.pages = splitMeasuresIntoPages(measures.length ? measures : [makeMeasure()], targetSong.settings);
 }
 
 function repaginateSongFromMeasures(measures, targetSong = song) {
@@ -4219,6 +4267,38 @@ function locateMeasureIndex(flatIndex, targetSong = song) {
   const lastPage = Math.max(0, (targetSong.pages || []).length - 1);
   const lastMeasure = Math.max(0, (targetSong.pages?.[lastPage]?.measures?.length || 1) - 1);
   return { page: lastPage, measure: lastMeasure };
+}
+
+function selectedFlatMeasureIndex(targetSong = song) {
+  let seen = 0;
+  for (let pageIndex = 0; pageIndex < (targetSong.pages || []).length; pageIndex += 1) {
+    const pageMeasures = targetSong.pages[pageIndex]?.measures || [];
+    if (pageIndex === selected.page) {
+      return seen + Math.min(selected.measure, Math.max(0, pageMeasures.length - 1));
+    }
+    seen += pageMeasures.length;
+  }
+  return 0;
+}
+
+function moveSystemToNextPage(pageIndex, systemIndex) {
+  const page = song.pages?.[pageIndex];
+  if (!page) return;
+
+  const mps = measuresPerSystemValue(song.settings);
+  const startMeasure = Math.max(0, Math.round(Number(systemIndex) || 0) * mps);
+  const measure = page.measures?.[startMeasure];
+  if (!measure || startMeasure <= 0) return;
+
+  const selectedFlat = selectedFlatMeasureIndex(song);
+  measure.pageBreakBefore = true;
+  repaginateSongFromMeasures(flatDocumentMeasures(song), song);
+  selected = locateMeasureIndex(selectedFlat, song);
+  selectedRhythm.page = selected.page;
+  selectedRhythm.measure = selected.measure;
+  renderAll(false);
+  setDirty(true);
+  updateStatus("Sistema trasladado a la página siguiente.");
 }
 
 function openMeasureCountPanel(defaultCount = 1) {
@@ -4450,6 +4530,7 @@ function renderPageSvg(page, pageIndex) {
   svg.appendChild(renderPageRhythmCrossMeasureTies(page, geoms));
   svg.appendChild(renderPageConnectors(page, pageIndex, geoms));
   renderSystemMeasureNumbers(svg, page, geoms);
+  renderSystemPageBreakControls(svg, page, pageIndex, geoms);
   renderMeasureCountControls(svg, page, pageIndex, geoms);
 
   if (s.showPageNumbers) {
@@ -4543,6 +4624,46 @@ function renderMeasureCountControls(svg, page, pageIndex, geoms) {
   });
 
   svg.appendChild(group);
+}
+
+function renderSystemPageBreakControls(svg, page, pageIndex, geoms) {
+  const s = scoreSettings();
+  const systems = pageSystemsWithY(page, s);
+  if (systems.length <= 1) return;
+
+  const size = 14;
+  systems.slice(1).forEach(system => {
+    const systemGeoms = geoms
+      .filter(Boolean)
+      .filter(geom => geom.systemIndex === system.systemIndex);
+    if (!systemGeoms.length) return;
+
+    const lastGeom = systemGeoms[systemGeoms.length - 1];
+    const x = lastGeom.x + lastGeom.w - size - 4;
+    const y = lastGeom.y + Number(s.systemHeight || 122) - size - 4;
+    const group = svgEl("g", {
+      class: "hit systemPageBreakControl",
+      "data-kind": "systemBreakControl",
+      "data-page": pageIndex,
+      "data-system": system.systemIndex,
+      "data-tooltip": "Pasar este sistema a la página siguiente"
+    });
+
+    group.appendChild(svgEl("rect", {
+      x,
+      y,
+      width: size,
+      height: size,
+      rx: 3,
+      class: "systemPageBreakButton"
+    }));
+    group.appendChild(svgEl("path", {
+      d: `M ${x + 4} ${y + 5} L ${x + size / 2} ${y + 9} L ${x + size - 4} ${y + 5}`,
+      class: "systemPageBreakIcon",
+      "pointer-events": "none"
+    }));
+    svg.appendChild(group);
+  });
 }
 
 function renderTimeSignature(svg, pageIndex, geoms) {
@@ -4708,13 +4829,13 @@ function computePageGeometries(page) {
   const usableW = s.pageWidth - s.marginLeft - s.marginRight;
   const baseW = usableW / s.measuresPerSystem;
   const minW = Math.max(80, baseW * Number(s.minMeasureWidthRatio || 0.68));
-  const top0 = s.marginTop + s.headerHeight;
   const geoms = [];
+  const systems = pageSystemsWithY(page, s);
 
-  for (let systemIndex = 0; systemIndex < s.systemsPerPage; systemIndex++) {
-    const y = top0 + systemIndex * (s.systemHeight + s.systemGap);
-    const start = systemIndex * s.measuresPerSystem;
-    const measures = page.measures.slice(start, start + s.measuresPerSystem);
+  systems.forEach(system => {
+    const y = system.y;
+    const start = system.start;
+    const measures = system.measures;
 
     const isFullSystem = measures.length >= Number(s.measuresPerSystem || 4);
     const required = measures.map(measure => Math.max(
@@ -4735,14 +4856,120 @@ function computePageGeometries(page) {
         y,
         w: width,
         h: s.systemHeight,
-        systemIndex,
+        systemIndex: system.systemIndex,
         measureInSystem: i
       };
       x += width;
     });
-  }
+  });
 
   return geoms;
+}
+
+function pageSystemsWithY(page, settings = scoreSettings()) {
+  const measures = Array.isArray(page?.measures) ? page.measures : [];
+  const mps = measuresPerSystemValue(settings);
+  const systems = [];
+  let lastY = null;
+  let lastMetrics = null;
+
+  for (let start = 0; start < measures.length; start += mps) {
+    const systemIndex = systems.length;
+    const systemMeasures = measures.slice(start, start + mps);
+    const metrics = systemContentMetrics(systemMeasures, settings);
+    const y = systems.length
+      ? nextSystemY(lastY, lastMetrics, metrics, settings)
+      : firstSystemY(settings);
+    systems.push({ start, measures: systemMeasures, systemIndex, y, metrics });
+    lastY = y;
+    lastMetrics = metrics;
+  }
+
+  return systems;
+}
+
+function firstSystemY(settings = scoreSettings()) {
+  return Number(settings.marginTop || 48) + Number(settings.headerHeight || 0);
+}
+
+function nextSystemY(previousY, previousMetrics, nextMetrics, settings = scoreSettings()) {
+  const minGap = Number(settings.dynamicSystemGap || 34);
+  return previousY + Number(previousMetrics?.bottom || settings.systemHeight || 122) - Number(nextMetrics?.top || 0) + minGap;
+}
+
+function systemContentMetrics(measures, settings = scoreSettings()) {
+  const s = settings;
+  let top = Math.min(
+    Number(s.chordY || 0) - Number(s.chordSize || 24) * 0.92,
+    Number(s.measureLineY || 58) - 28
+  );
+  let bottom = Math.max(
+    Number(s.measureLineY || 58) + Number(s.barBottom || 18) + 16,
+    Number(s.degreeY || 98) + Number(s.degreeSize || 20) * 0.45,
+    Number(s.noteY || 122) + Number(s.noteSize || 20) * 0.55
+  );
+
+  measures.forEach(measure => {
+    if (!measure) return;
+
+    if (measure.form) {
+      const offset = getItemOffset(measure, "form");
+      top = Math.min(top, Number(s.formY || 0) + offset.y - Number(s.formSize || 20) - Number(s.formPaddingY || 4) - 4);
+    }
+    if (measure.ending) {
+      const offset = getItemOffset(measure, "ending");
+      top = Math.min(top, Number(s.endingY || 0) + offset.y - Number(s.endingSize || 12) - 6);
+    }
+    if (measure.jump) {
+      const offset = getItemOffset(measure, "jump");
+      top = Math.min(top, Number(s.jumpY || 0) + offset.y - Number(s.jumpSize || 12) - 6);
+    }
+    if (rhythmHasVisibleContent(measure.rhythm)) {
+      top = Math.min(
+        top,
+        Number(s.rhythmY || -34)
+          - Number(s.rhythmStemHeight || 35)
+          - Number(s.rhythmSize || 29) * 0.72
+          - 20
+      );
+    }
+
+    (measure.slots || []).forEach(slot => {
+      if (!slot) return;
+      if (slot.chord) {
+        const offset = getItemOffset(slot, "chord");
+        top = Math.min(top, Number(s.chordY || 0) + offset.y - Number(s.chordSize || 24) * 0.92);
+      }
+      if (slot.mode) {
+        const offset = getItemOffset(slot, "mode");
+        top = Math.min(top, Number(s.modeY || 39) + offset.y - Number(s.modeSize || 18));
+      }
+      if (slot.sectionLabel) {
+        const offset = getItemOffset(slot, "sectionLabel");
+        bottom = Math.max(bottom, Number(s.sectionLabelY || 72) + offset.y + Number(s.sectionLabelSize || 15) * 0.4);
+      }
+      if (slot.degree) {
+        const offset = getItemOffset(slot, "degree");
+        bottom = Math.max(bottom, Number(s.degreeY || 98) + offset.y + Number(s.degreeSize || 20) * 0.45);
+      }
+      if (slot.originScale) {
+        const offset = getItemOffset(slot, "originScale");
+        bottom = Math.max(bottom, Number(s.noteY || 122) + offset.y + Number(s.noteSize || 20) * 0.55);
+      }
+    });
+  });
+
+  const minHeight = Math.max(72, Number(s.systemHeight || 122) * 0.58);
+  if (bottom - top < minHeight) bottom = top + minHeight;
+
+  return { top, bottom, height: bottom - top };
+}
+
+function rhythmHasVisibleContent(value) {
+  return rhythmTokenize(value || "").some(token => {
+    if (!token || token === "|") return false;
+    return !/^v\//i.test(token);
+  });
 }
 
 function distributeExtraWidth(required, usableW, baseW) {
@@ -7434,6 +7661,15 @@ function handleSvgClick(event) {
   if (kind === "measureControl") {
     if (target.dataset.action === "addMeasure") addMeasureAtEnd();
     if (target.dataset.action === "removeMeasure") removeMeasureAtEnd();
+    event.stopPropagation();
+    return;
+  }
+
+  if (kind === "systemBreakControl") {
+    moveSystemToNextPage(
+      Number(target.dataset.page),
+      Number(target.dataset.system)
+    );
     event.stopPropagation();
     return;
   }
