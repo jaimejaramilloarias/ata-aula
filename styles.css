@@ -536,11 +536,43 @@ body.settingsOpen .workspace {
   cursor: pointer;
 }
 
+.systemDragControl {
+  cursor: ns-resize;
+}
+
+.systemDragButton {
+  fill: #fff8da;
+  stroke: rgba(0, 0, 0, .25);
+  stroke-width: .75;
+  opacity: .72;
+}
+
+.systemDragIcon {
+  fill: none;
+  stroke: #555;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.systemDragControl:hover .systemDragButton {
+  fill: #ffd480;
+  opacity: 1;
+}
+
+.systemDragControl:hover .systemDragIcon {
+  stroke: #111;
+}
+
 .systemPageBreakButton {
   fill: #fff8da;
   stroke: rgba(0, 0, 0, .25);
   stroke-width: .75;
   opacity: .78;
+}
+
+.systemPageBreakControlPrev .systemPageBreakButton {
+  fill: #fffaf0;
 }
 
 .systemPageBreakIcon {

@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   "systemsPerPage": 4,
   "systemHeight": 122,
   "systemGap": 86,
+  "dynamicSystemGap": 34,
   "measureLineY": 58,
   "barTop": 40,
   "barBottom": 18,
@@ -490,7 +491,7 @@ const SETTINGS_SECTIONS = [
     title: "Sistemas, compases y líneas",
     items: [
       ["systemHeight", "Alto del sistema", "number"],
-      ["systemGap", "Separación entre sistemas", "number"],
+      ["dynamicSystemGap", "Separación entre sistemas", "number"],
       ["measureLineY", "Posición línea central", "number"],
       ["barTop", "Inicio vertical de barras", "number"],
       ["barBottom", "Fin vertical de barras", "number"],
@@ -2756,6 +2757,11 @@ function bindCategoryDrag() {
 	      return;
 	    }
 
+	    if (target.dataset.kind === "systemDragControl") {
+	      beginSystemDrag(event, target);
+	      return;
+	    }
+
 	    const isGlobalDrag = event.ctrlKey || event.metaKey;
 	    const isSingleDrag = event.altKey && !isGlobalDrag;
 
@@ -2815,6 +2821,12 @@ function bindCategoryDrag() {
 
 	    if (categoryDrag.mode === "connectorHandle") {
 	      updateConnectorHandleDrag(event, false);
+	      renderAll(false);
+	      return;
+	    }
+
+	    if (categoryDrag.mode === "systemDrag") {
+	      updateSystemDrag(event);
 	      renderAll(false);
 	      return;
 	    }
@@ -2927,6 +2939,41 @@ function setConnectorShapeValue(slot, shape) {
   } else {
     delete slot.connectorShape;
   }
+}
+
+function beginSystemDrag(event, target) {
+  event.preventDefault();
+  event.stopPropagation();
+  hideCanvasTooltip();
+  const svg = target.closest("svg");
+  const svgMetrics = svgPointerMetrics(svg);
+  const startPoint = svgPointFromPointer(svg, event, svgMetrics);
+  const pageIndex = Number(target.dataset.page);
+  const systemIndex = Number(target.dataset.system);
+  const page = song.pages?.[pageIndex];
+  const systems = page ? pageSystemsWithY(page, scoreSettings()) : [];
+  const system = systems.find(item => item.systemIndex === systemIndex);
+  const startOffset = systemManualYOffset(system?.measures || []);
+
+  categoryDrag = {
+    mode: "systemDrag",
+    target,
+    svg,
+    svgMetrics,
+    page: pageIndex,
+    system: systemIndex,
+    startPoint,
+    startOffset
+  };
+  document.body.classList.add("categoryDragging");
+  target.setPointerCapture?.(event.pointerId);
+}
+
+function updateSystemDrag(event) {
+  if (!categoryDrag || categoryDrag.mode !== "systemDrag") return;
+  const point = svgPointFromPointer(categoryDrag.svg, event, categoryDrag.svgMetrics);
+  const dy = point.y - categoryDrag.startPoint.y;
+  setSystemManualYOffset(categoryDrag.page, categoryDrag.system, categoryDrag.startOffset + dy);
 }
 
 function connectorDragGeometryForTarget(target) {
@@ -3530,6 +3577,35 @@ function bindMeasurePanel() {
 }
 
 
+function numericSettingDefault(key) {
+  const value = Number(DEFAULT_SETTINGS[key]);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function numericSettingDelta(key, value) {
+  const current = Number(value);
+  const base = numericSettingDefault(key);
+  if (!Number.isFinite(current)) return 0;
+  return Math.round((current - base) * 1000) / 1000;
+}
+
+function numericSettingFromDelta(key, delta) {
+  const next = numericSettingDefault(key) + Number(delta || 0);
+  return Math.round(next * 1000) / 1000;
+}
+
+function settingInputDisplayValue(key, type, value) {
+  if (type === "number" || type === "range") {
+    return numericSettingDelta(key, value ?? DEFAULT_SETTINGS[key]);
+  }
+  return type === "color" ? normalizeColorValue(value) : value;
+}
+
+function quickRangeAttrs(key, minDelta, maxDelta, step = 1) {
+  const value = settingInputDisplayValue(key, "range", song.settings[key] ?? DEFAULT_SETTINGS[key]);
+  return `data-quick="${key}" data-relative-setting="true" type="range" min="${minDelta}" max="${maxDelta}" step="${step}" value="${value}"`;
+}
+
 function renderQuickAppearance() {
   if (!els.quickAppearance) return;
 
@@ -3547,16 +3623,16 @@ function renderQuickAppearance() {
         </select>
       </label>
       <label>Tamaño acordes
-        <input data-quick="chordSize" type="range" min="10" max="32" step="1" value="${s.chordSize}">
+        <input ${quickRangeAttrs("chordSize", -14, 14, 1)}>
       </label>
       <label>Tamaño grados
-        <input data-quick="degreeSize" type="range" min="9" max="28" step="1" value="${s.degreeSize}">
+        <input ${quickRangeAttrs("degreeSize", -11, 11, 1)}>
       </label>
       <label>Espacio sistemas
-        <input data-quick="systemGap" type="range" min="8" max="70" step="1" value="${s.systemGap}">
+        <input ${quickRangeAttrs("dynamicSystemGap", -34, 34, 1)}>
       </label>
       <label>Alto sistema
-        <input data-quick="systemHeight" type="range" min="80" max="170" step="1" value="${s.systemHeight}">
+        <input ${quickRangeAttrs("systemHeight", -50, 50, 1)}>
       </label>
       <label>Color acordes
         <input data-quick="chordColor" type="color" value="${s.chordColor}">
@@ -3569,10 +3645,16 @@ function renderQuickAppearance() {
 
   els.quickAppearance.querySelectorAll("[data-quick]").forEach(input => {
     const key = input.dataset.quick;
-    input.value = song.settings[key] ?? DEFAULT_SETTINGS[key];
+    input.value = input.dataset.relativeSetting === "true"
+      ? settingInputDisplayValue(key, input.type, song.settings[key] ?? DEFAULT_SETTINGS[key])
+      : song.settings[key] ?? DEFAULT_SETTINGS[key];
 
     input.addEventListener("input", () => {
-      const value = input.type === "range" ? Number(input.value) : input.value;
+      const value = input.dataset.relativeSetting === "true"
+        ? numericSettingFromDelta(key, Number(input.value))
+        : input.type === "range"
+          ? Number(input.value)
+          : input.value;
       song.settings[key] = value;
       setDirty(true);
       renderAll(false);
@@ -3641,6 +3723,7 @@ function renderSettingsForm() {
         input.type = type;
         if (type === "number") {
           input.step = step || 1;
+          input.dataset.relativeSetting = "true";
         }
       }
 
@@ -3651,7 +3734,7 @@ function renderSettingsForm() {
         customOption.value = currentValue;
         customOption.textContent = `Personalizada: ${currentValue}`;
       }
-      input.value = type === "color" ? normalizeColorValue(currentValue) : currentValue;
+      input.value = settingInputDisplayValue(key, type, currentValue);
 
       const applySettingChange = async () => {
         let value = readSettingInput(input, type);
@@ -3664,7 +3747,7 @@ function renderSettingsForm() {
             confirmText: "Usar"
           });
           if (!typed) {
-            input.value = song.settings[key] ?? DEFAULT_SETTINGS[key];
+            input.value = settingInputDisplayValue(key, type, song.settings[key] ?? DEFAULT_SETTINGS[key]);
             return;
           }
           value = typed;
@@ -3728,7 +3811,9 @@ function syncSettingsFormValues() {
       }
     }
 
-    input.value = typeof value === "boolean"
+    input.value = input.dataset.relativeSetting === "true"
+      ? settingInputDisplayValue(key, input.type, value)
+      : typeof value === "boolean"
       ? String(value)
       : input.type === "color"
         ? normalizeColorValue(value)
@@ -3755,7 +3840,11 @@ function normalizeColorValue(value) {
 }
 
 function readSettingInput(input, type) {
-  if (type === "number") return Number(input.value);
+  if (type === "number") {
+    return input.dataset.relativeSetting === "true"
+      ? numericSettingFromDelta(input.dataset.setting, Number(input.value))
+      : Number(input.value);
+  }
   if (type === "color") return normalizeColorValue(input.value);
   if (["showPageNumbers", "noteShowBox", "showSystemMeasureNumbers"].includes(input.dataset.setting)) return input.value === "true";
   return input.value;
@@ -4108,6 +4197,10 @@ function normalizeSectionLabelsInDocument(targetSong = song) {
 function normalizeMeasure(raw) {
   const measure = makeMeasure();
   measure.pageBreakBefore = raw?.pageBreakBefore === true;
+  const systemYOffset = Number(raw?.systemYOffset || 0);
+  if (Number.isFinite(systemYOffset) && Math.abs(systemYOffset) >= 0.5) {
+    measure.systemYOffset = Math.round(systemYOffset * 1000) / 1000;
+  }
   measure.form = raw?.form || raw?.formMark || "";
   if (raw?._autoForm) measure._autoForm = true;
   measure.ending = raw?.ending || "";
@@ -4200,6 +4293,28 @@ function splitMeasuresIntoSystems(measures, settings = song?.settings || DEFAULT
   return systems;
 }
 
+function systemManualYOffset(measures) {
+  const value = Number(measures?.[0]?.systemYOffset || 0);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function setSystemManualYOffset(pageIndex, systemIndex, value) {
+  const page = song.pages?.[pageIndex];
+  if (!page) return false;
+  const systems = pageSystemsWithY(page, scoreSettings());
+  const system = systems.find(item => item.systemIndex === systemIndex);
+  const measure = system ? page.measures?.[system.start] : null;
+  if (!measure) return false;
+
+  const nextValue = Math.round(Number(value || 0) * 1000) / 1000;
+  if (Math.abs(nextValue) < 0.5) {
+    delete measure.systemYOffset;
+  } else {
+    measure.systemYOffset = nextValue;
+  }
+  return true;
+}
+
 function packSystemsIntoPages(systems, settings = song?.settings || DEFAULT_SETTINGS) {
   const s = scoreSettings(settings);
   const maxSystems = systemsPerPageValue(settings);
@@ -4211,9 +4326,10 @@ function packSystemsIntoPages(systems, settings = song?.settings || DEFAULT_SETT
 
   systems.forEach((system, index) => {
     const metrics = systemContentMetrics(system.measures, s);
+    const manualYOffset = systemManualYOffset(system.measures);
     const nextY = current.length
-      ? nextSystemY(lastY, lastMetrics, metrics, s)
-      : firstSystemY(s);
+      ? nextSystemY(lastY, lastMetrics, metrics, s) + manualYOffset
+      : firstSystemY(s) + manualYOffset;
     const wouldExceedSystemCount = current.length >= maxSystems;
     const wouldOverflowPage = current.length > 0 && nextY + metrics.bottom > pageBottom;
     const shouldBreak = current.length > 0 && (system.forcedPageBreak || wouldExceedSystemCount || wouldOverflowPage);
@@ -4226,9 +4342,9 @@ function packSystemsIntoPages(systems, settings = song?.settings || DEFAULT_SETT
     }
 
     const y = current.length
-      ? nextSystemY(lastY, lastMetrics, metrics, s)
-      : firstSystemY(s);
-    current.push({ ...system, metrics, y, sourceIndex: index });
+      ? nextSystemY(lastY, lastMetrics, metrics, s) + manualYOffset
+      : firstSystemY(s) + manualYOffset;
+    current.push({ ...system, metrics, y, manualYOffset, sourceIndex: index });
     lastY = y;
     lastMetrics = metrics;
   });
@@ -4299,6 +4415,26 @@ function moveSystemToNextPage(pageIndex, systemIndex) {
   renderAll(false);
   setDirty(true);
   updateStatus("Sistema trasladado a la página siguiente.");
+}
+
+function moveSystemToPreviousPage(pageIndex, systemIndex) {
+  const page = song.pages?.[pageIndex];
+  if (!page || pageIndex <= 0) return;
+
+  const mps = measuresPerSystemValue(song.settings);
+  const startMeasure = Math.max(0, Math.round(Number(systemIndex) || 0) * mps);
+  const measure = page.measures?.[startMeasure];
+  if (!measure || startMeasure !== 0 || measure.pageBreakBefore !== true) return;
+
+  const selectedFlat = selectedFlatMeasureIndex(song);
+  delete measure.pageBreakBefore;
+  repaginateSongFromMeasures(flatDocumentMeasures(song), song);
+  selected = locateMeasureIndex(selectedFlat, song);
+  selectedRhythm.page = selected.page;
+  selectedRhythm.measure = selected.measure;
+  renderAll(false);
+  setDirty(true);
+  updateStatus("Sistema trasladado hacia la página anterior.");
 }
 
 function openMeasureCountPanel(defaultCount = 1) {
@@ -4530,6 +4666,7 @@ function renderPageSvg(page, pageIndex) {
   svg.appendChild(renderPageRhythmCrossMeasureTies(page, geoms));
   svg.appendChild(renderPageConnectors(page, pageIndex, geoms));
   renderSystemMeasureNumbers(svg, page, geoms);
+  renderSystemDragControls(svg, page, pageIndex, geoms);
   renderSystemPageBreakControls(svg, page, pageIndex, geoms);
   renderMeasureCountControls(svg, page, pageIndex, geoms);
 
@@ -4626,12 +4763,92 @@ function renderMeasureCountControls(svg, page, pageIndex, geoms) {
   svg.appendChild(group);
 }
 
+function renderSystemDragControls(svg, page, pageIndex, geoms) {
+  const s = scoreSettings();
+  const systems = pageSystemsWithY(page, s);
+  if (!systems.length) return;
+
+  const size = 16;
+  systems.forEach(system => {
+    const systemGeoms = geoms
+      .filter(Boolean)
+      .filter(geom => geom.systemIndex === system.systemIndex);
+    if (!systemGeoms.length) return;
+
+    const firstGeom = systemGeoms[0];
+    const x = Math.max(8, firstGeom.x - size - 18);
+    const y = firstGeom.y + Number(s.measureLineY || 58) + 6;
+    const group = svgEl("g", {
+      class: "hit systemDragControl",
+      "data-kind": "systemDragControl",
+      "data-page": pageIndex,
+      "data-system": system.systemIndex,
+      "data-tooltip": "Arrastrar sistema arriba o abajo"
+    });
+
+    group.appendChild(svgEl("rect", {
+      x,
+      y,
+      width: size,
+      height: size,
+      rx: 4,
+      class: "systemDragButton"
+    }));
+    group.appendChild(svgEl("path", {
+      d: [
+        `M ${x + size / 2} ${y + 3} L ${x + size / 2} ${y + size - 3}`,
+        `M ${x + 5} ${y + 6} L ${x + size / 2} ${y + 3} L ${x + size - 5} ${y + 6}`,
+        `M ${x + 5} ${y + size - 6} L ${x + size / 2} ${y + size - 3} L ${x + size - 5} ${y + size - 6}`
+      ].join(" "),
+      class: "systemDragIcon",
+      "pointer-events": "none"
+    }));
+    svg.appendChild(group);
+  });
+}
+
 function renderSystemPageBreakControls(svg, page, pageIndex, geoms) {
   const s = scoreSettings();
   const systems = pageSystemsWithY(page, s);
-  if (systems.length <= 1) return;
 
   const size = 14;
+  if (pageIndex > 0 && systems[0]?.measures?.[0]?.pageBreakBefore === true) {
+    const system = systems[0];
+    const systemGeoms = geoms
+      .filter(Boolean)
+      .filter(geom => geom.systemIndex === system.systemIndex);
+    if (systemGeoms.length) {
+      const firstGeom = systemGeoms[0];
+      const x = Math.max(8, firstGeom.x - size - 2);
+      const y = firstGeom.y + Number(s.systemHeight || 122) - size - 4;
+      const group = svgEl("g", {
+        class: "hit systemPageBreakControl systemPageBreakControlPrev",
+        "data-kind": "systemBreakControl",
+        "data-action": "previous",
+        "data-page": pageIndex,
+        "data-system": system.systemIndex,
+        "data-tooltip": "Pasar este sistema a la página anterior"
+      });
+
+      group.appendChild(svgEl("rect", {
+        x,
+        y,
+        width: size,
+        height: size,
+        rx: 3,
+        class: "systemPageBreakButton"
+      }));
+      group.appendChild(svgEl("path", {
+        d: `M ${x + 4} ${y + 9} L ${x + size / 2} ${y + 5} L ${x + size - 4} ${y + 9}`,
+        class: "systemPageBreakIcon",
+        "pointer-events": "none"
+      }));
+      svg.appendChild(group);
+    }
+  }
+
+  if (systems.length <= 1) return;
+
   systems.slice(1).forEach(system => {
     const systemGeoms = geoms
       .filter(Boolean)
@@ -4644,6 +4861,7 @@ function renderSystemPageBreakControls(svg, page, pageIndex, geoms) {
     const group = svgEl("g", {
       class: "hit systemPageBreakControl",
       "data-kind": "systemBreakControl",
+      "data-action": "next",
       "data-page": pageIndex,
       "data-system": system.systemIndex,
       "data-tooltip": "Pasar este sistema a la página siguiente"
@@ -4877,10 +5095,11 @@ function pageSystemsWithY(page, settings = scoreSettings()) {
     const systemIndex = systems.length;
     const systemMeasures = measures.slice(start, start + mps);
     const metrics = systemContentMetrics(systemMeasures, settings);
+    const manualYOffset = systemManualYOffset(systemMeasures);
     const y = systems.length
-      ? nextSystemY(lastY, lastMetrics, metrics, settings)
-      : firstSystemY(settings);
-    systems.push({ start, measures: systemMeasures, systemIndex, y, metrics });
+      ? nextSystemY(lastY, lastMetrics, metrics, settings) + manualYOffset
+      : firstSystemY(settings) + manualYOffset;
+    systems.push({ start, measures: systemMeasures, systemIndex, y, metrics, manualYOffset });
     lastY = y;
     lastMetrics = metrics;
   }
@@ -4893,17 +5112,30 @@ function firstSystemY(settings = scoreSettings()) {
 }
 
 function nextSystemY(previousY, previousMetrics, nextMetrics, settings = scoreSettings()) {
-  const minGap = Number(settings.dynamicSystemGap || 34);
+  const minGap = Number(settings.dynamicSystemGap ?? 34);
   return previousY + Number(previousMetrics?.bottom || settings.systemHeight || 122) - Number(nextMetrics?.top || 0) + minGap;
+}
+
+function rhythmLaneMetrics(settings = scoreSettings()) {
+  const s = settings;
+  const rhythmY = Number(s.rhythmY ?? -34);
+  const size = Number(s.rhythmSize ?? 29);
+  const stemHeight = Number(s.rhythmStemHeight ?? 35);
+  const top = rhythmY - stemHeight - size * 0.55 - 4;
+  const bottom = rhythmY + size * 0.9 + 4;
+  return { top, bottom, height: bottom - top };
 }
 
 function systemContentMetrics(measures, settings = scoreSettings()) {
   const s = settings;
+  const rhythmLane = rhythmLaneMetrics(s);
   let top = Math.min(
+    rhythmLane.top,
     Number(s.chordY || 0) - Number(s.chordSize || 24) * 0.92,
     Number(s.measureLineY || 58) - 28
   );
   let bottom = Math.max(
+    rhythmLane.bottom,
     Number(s.measureLineY || 58) + Number(s.barBottom || 18) + 16,
     Number(s.degreeY || 98) + Number(s.degreeSize || 20) * 0.45,
     Number(s.noteY || 122) + Number(s.noteSize || 20) * 0.55
@@ -4924,16 +5156,6 @@ function systemContentMetrics(measures, settings = scoreSettings()) {
       const offset = getItemOffset(measure, "jump");
       top = Math.min(top, Number(s.jumpY || 0) + offset.y - Number(s.jumpSize || 12) - 6);
     }
-    if (rhythmHasVisibleContent(measure.rhythm)) {
-      top = Math.min(
-        top,
-        Number(s.rhythmY || -34)
-          - Number(s.rhythmStemHeight || 35)
-          - Number(s.rhythmSize || 29) * 0.72
-          - 20
-      );
-    }
-
     (measure.slots || []).forEach(slot => {
       if (!slot) return;
       if (slot.chord) {
@@ -6547,12 +6769,14 @@ function rhythmSelectPulse(pageIndex, measureIndex, pulseIndex) {
 function renderRhythmMeasure(group, measure, pageIndex, measureIndex, x, y, w) {
   const s = scoreSettings();
   const meter = rhythmParseMeter(song.timeSignature);
-  const baseY = y + Number(s.rhythmY || -9);
+  const rhythmY = Number(s.rhythmY ?? -34);
+  const baseY = y + rhythmY;
   const color = s.rhythmColor || s.inkColor || "#111111";
-  const size = Number(s.rhythmSize || 26);
-  const stemHeight = Number(s.rhythmStemHeight || 34);
-  const laneTop = baseY - stemHeight - size * 0.55;
-  const laneHeight = stemHeight + size * 1.45;
+  const size = Number(s.rhythmSize ?? 29);
+  const stemHeight = Number(s.rhythmStemHeight ?? 35);
+  const lane = rhythmLaneMetrics(s);
+  const laneTop = y + lane.top;
+  const laneHeight = lane.height;
   const isSelectedMeasure = rhythmEditingActive && selectedRhythm.page === pageIndex && selectedRhythm.measure === measureIndex;
 
   group.appendChild(hitRect({
@@ -7666,10 +7890,22 @@ function handleSvgClick(event) {
   }
 
   if (kind === "systemBreakControl") {
-    moveSystemToNextPage(
-      Number(target.dataset.page),
-      Number(target.dataset.system)
-    );
+    if (target.dataset.action === "previous") {
+      moveSystemToPreviousPage(
+        Number(target.dataset.page),
+        Number(target.dataset.system)
+      );
+    } else {
+      moveSystemToNextPage(
+        Number(target.dataset.page),
+        Number(target.dataset.system)
+      );
+    }
+    event.stopPropagation();
+    return;
+  }
+
+  if (kind === "systemDragControl") {
     event.stopPropagation();
     return;
   }
